@@ -8,12 +8,30 @@
 }
 .letter-card--portrait { min-height: 416px; }
 .letter-card--square { min-height: 360px; aspect-ratio: 1 / 1; }
+.letter-card--story,
+.aspect-9-16 {
+  min-height: 520px;
+  aspect-ratio: 9 / 16;
+  max-width: 390px;
+  margin-inline: auto;
+}
 .letter-card--lined {
   background-image: repeating-linear-gradient(to bottom, transparent 0, transparent 31px, rgba(120, 100, 80, 0.14) 32px);
 }
 .letter-card--washi {
-  background-image: radial-gradient(rgba(160, 140, 110, 0.14) 1px, transparent 1px);
-  background-size: 14px 14px;
+  background-image:
+    radial-gradient(rgba(160, 140, 110, 0.14) 1px, transparent 1px),
+    linear-gradient(120deg, rgba(255, 252, 245, 0.35), rgba(235, 224, 205, 0.18));
+  background-size: 14px 14px, 100% 100%;
+}
+.letter-card--washi::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  filter: url(#washi-fiber);
+  background: rgba(248, 242, 232, 0.12);
+  z-index: 0;
 }
 .letter-card--ribbon { border: 6px solid #E79CAB; }
 .letter-card__ribbon {
@@ -46,6 +64,12 @@
 
 .placed-stamp { position: absolute; cursor: grab; user-select: none; z-index: 4; }
 .placed-stamp--selected { outline: 2px dashed var(--accent); border-radius: 8px; }
+.stamp-item:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 10px;
+  box-shadow: 0 0 0 5px rgba(196, 83, 62, 0.22);
+}
 .placed-stamp__mini {
   position: absolute; top: -30px; left: 50%; transform: translateX(-50%);
   display: flex; gap: 2px; background: #fff; border: 1px solid var(--border);
@@ -56,9 +80,13 @@
 }
 
 .share-bar { margin-top: 14px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; box-shadow: 0 4px 16px rgba(42, 30, 20, 0.04); }
-.share-bar--placeholder { min-height: 108px; }
+.share-bar--placeholder { min-height: 204px; }
 .share-bar__buttons { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-@media (max-width: 480px) { .share-bar__buttons { grid-template-columns: 1fr; } }
+@media (max-width: 480px) {
+  .share-bar__buttons { grid-template-columns: 1fr; }
+  .share-bar--placeholder { min-height: 340px; }
+  .letter-card__actions--placeholder { min-height: 88px; }
+}
 .btn-share {
   display: inline-flex; align-items: center; justify-content: center; min-height: 48px;
   border-radius: 12px; font-size: 14px; font-weight: 800; text-decoration: none; border: none; cursor: pointer;

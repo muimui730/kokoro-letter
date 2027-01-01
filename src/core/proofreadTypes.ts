@@ -2,14 +2,27 @@ export interface ProofreadToken {
   surface_form: string;
   pos: string;
   pos_detail_1?: string;
+  conjugated_form?: string;
+  basic_form?: string;
   word_position?: number;
 }
 
 export interface ProofreadOptions {
   checkToneConsistency: boolean;
+  occasionMode?: 'default' | 'celebration' | 'care' | 'apology';
+  quietMode?: boolean;
 }
 
-export type ProofreadKind = 'char_repeat' | 'particle_dup' | 'redundant' | 'tone';
+export type ProofreadKind =
+  | 'char_repeat'
+  | 'particle_dup'
+  | 'redundant'
+  | 'tone'
+  | 'taboo'
+  | 'blaming'
+  | 'monotone'
+  | 'word_repeat'
+  | 'quiet';
 
 export interface ProofreadIssue {
   id: string;

@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import type { LetterState } from '../../core/letter';
 
 const PngFallbackModal = lazy(() => import('./PngFallbackModal'));
+const WashiFilterDefs = lazy(() => import('./WashiFilterDefs'));
 
 interface LetterCanvasActionsProps {
   state: LetterState;
@@ -18,6 +19,13 @@ export function LetterCanvasActions({
   const [fallbackBlob, setFallbackBlob] = useState<Blob | null>(null);
   const [pngStatus, setPngStatus] = useState('');
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const { shape, fontFamily } = state.style;
+  const needsFilter = shape === 'washi' || shape === 'goldfoil' || shape === 'kintsugi';
+
+  useEffect(() => {
+    if (fontFamily !== 'handwriting') return;
+    void import('./fontLoader').then(({ loadHandwritingFont }) => loadHandwritingFont());
+  }, [fontFamily]);
 
   useEffect(() => () => { if (timerRef.current) clearTimeout(timerRef.current); }, []);
 
@@ -86,6 +94,11 @@ export function LetterCanvasActions({
       </div>
 
       {pngStatus && <p className="letter-card__status" role="status" aria-live="polite" data-testid="png-status">{pngStatus}</p>}
+      {needsFilter && (
+        <Suspense fallback={null}>
+          <WashiFilterDefs />
+        </Suspense>
+      )}
       <Suspense fallback={null}>
         {fallbackBlob && <PngFallbackModal blob={fallbackBlob} onClose={() => setFallbackBlob(null)} />}
       </Suspense>

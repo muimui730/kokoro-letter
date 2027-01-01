@@ -1,3 +1,5 @@
+import './styles/dark.css';
+import './styles/print.css';
 import { StrictMode } from 'react';
 import { createRoot, hydrateRoot } from 'react-dom/client';
 import App from './App';

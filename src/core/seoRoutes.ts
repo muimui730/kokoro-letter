@@ -1,4 +1,7 @@
 import type { MoodId, RecipientId } from './letter';
+import { EXTRA_SEO_ROUTES, getOgpImagePath, getSeoMetaExtras, getSeoSlug } from './seoRoutesExtra';
+
+export { getOgpImagePath, getSeoMetaExtras, getSeoSlug };
 
 export type SeoPath =
   | '/'
@@ -10,7 +13,25 @@ export type SeoPath =
   | '/sorry'
   | '/anniversary'
   | '/parents'
-  | '/work';
+  | '/work'
+  | '/birthday'
+  | '/soubetsu'
+  | '/uchiiwai'
+  | '/oshikatsu'
+  | '/mother'
+  | '/father'
+  | '/keiro'
+  | '/sotsugyo'
+  | '/nengajo'
+  | '/omimai';
+
+export interface CuratedSample {
+  label: string;
+  toName: string;
+  title: string;
+  body: string;
+  psText?: string;
+}
 
 export interface SeoRouteMeta {
   path: SeoPath;
@@ -19,9 +40,12 @@ export interface SeoRouteMeta {
   lead: string;
   defaultRecipient: RecipientId;
   defaultMood: MoodId;
+  ogpImage?: string;
+  relatedPaths?: SeoPath[];
+  curatedSamples?: CuratedSample[];
 }
 
-export const SEO_ROUTES: readonly SeoRouteMeta[] = [
+const BASE_SEO_ROUTES: readonly SeoRouteMeta[] = [
   {
     path: '/',
     title: 'こころレター｜3秒で届ける、開くのがうれしいLINE手紙',
@@ -103,3 +127,11 @@ export const SEO_ROUTES: readonly SeoRouteMeta[] = [
     defaultMood: 'thanks',
   },
 ];
+
+export const SEO_ROUTES: readonly SeoRouteMeta[] = [
+  ...BASE_SEO_ROUTES,
+  ...EXTRA_SEO_ROUTES,
+].map((route) => ({
+  ...route,
+  ...getSeoMetaExtras(route.path),
+}));

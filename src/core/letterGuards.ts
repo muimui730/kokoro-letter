@@ -50,7 +50,14 @@ export function isEnvelopeColor(v: string): v is EnvelopeColor {
 }
 
 export function isEnvelopeRitual(v: string): v is EnvelopeRitual {
-  return v === 'seal' || v === 'mizuhiki' || v === 'hanabira' || v === 'starlight';
+  return (
+    v === 'seal' ||
+    v === 'mizuhiki' ||
+    v === 'hanabira' ||
+    v === 'starlight' ||
+    v === 'scratch' ||
+    v === 'omikuji'
+  );
 }
 
 function clampNum(value: number, min: number, max: number, fallback: number): number {
@@ -73,7 +80,7 @@ export function clampLetterState(state: LetterState): LetterState {
     style: {
       shape: isPaperShape(st.shape) ? st.shape : 'rounded',
       bgColor: hexRe.test(st.bgColor) ? st.bgColor : '#FFF8F6',
-      aspectRatio: st.aspectRatio === '1:1' ? '1:1' : '3:4',
+      aspectRatio: st.aspectRatio === '1:1' ? '1:1' : st.aspectRatio === '9:16' ? '9:16' : '3:4',
       fontFamily: isFontFamilyId(st.fontFamily) ? st.fontFamily : 'mincho',
       textColor: hexRe.test(st.textColor) ? st.textColor : '#352627',
       fontSize: clampNum(st.fontSize, 14, 28, 16),
@@ -82,6 +89,7 @@ export function clampLetterState(state: LetterState): LetterState {
       frameDecor: isFrameDecor(st.frameDecor ?? '') ? st.frameDecor : 'none',
       envelopeColor: isEnvelopeColor(st.envelopeColor ?? '') ? st.envelopeColor : 'craft',
       envelopeRitual: isEnvelopeRitual(st.envelopeRitual ?? '') ? st.envelopeRitual : 'seal',
+      sealMark: st.sealMark ? st.sealMark.trim().slice(0, 2) : undefined,
       lineSpacing: st.lineSpacing === 'relaxed' ? 'relaxed' : 'normal',
     },
     stamps: (state.stamps || []).slice(0, 12).map((s) => ({
@@ -92,6 +100,12 @@ export function clampLetterState(state: LetterState): LetterState {
       scale: clampNum(s.scale, 0.5, 2.0, 1.0),
       rotate: clampNum(s.rotate ?? 0, -45, 45, 0),
     })),
+    relayEntries: state.relayEntries?.length
+      ? state.relayEntries.slice(0, 6).map((r) => ({
+          fromName: (r.fromName || 'ゲスト').slice(0, 20),
+          message: (r.message || '').slice(0, 120),
+        }))
+      : undefined,
   };
 }
 

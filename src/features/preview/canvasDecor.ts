@@ -44,18 +44,35 @@ export function drawShapeDecorations(
       ctx.fillRect(w - 38, 44 + j * step, 12, 28);
     }
   } else {
-    ctx.strokeStyle =
-      shape === 'ribbon'
-        ? SHAPE_TOKENS.ribbonBorder
-        : shape === 'goldfoil'
-          ? SHAPE_TOKENS.goldfoilOuter
-          : shape === 'kintsugi'
-            ? SHAPE_TOKENS.kintsugiBorder
-            : shape === 'botanical'
-              ? SHAPE_TOKENS.botanicalBorder
-              : `${textColor}33`;
-    ctx.lineWidth = shape === 'ribbon' ? 16 : shape === 'goldfoil' || shape === 'kintsugi' ? 6 : 4;
-    ctx.strokeRect(40, 40, w - 80, h - 80);
+    const isGold = shape === 'goldfoil' || shape === 'kintsugi';
+    if (isGold) {
+      const grad = ctx.createLinearGradient(0, 0, w, h);
+      grad.addColorStop(0, '#B88930');
+      grad.addColorStop(0.32, '#F3DF9F');
+      grad.addColorStop(0.55, SHAPE_TOKENS.goldfoilOuter);
+      grad.addColorStop(0.8, '#F6E6B2');
+      grad.addColorStop(1, '#A97B27');
+      ctx.strokeStyle = grad;
+      ctx.lineWidth = 7;
+      ctx.strokeRect(40, 40, w - 80, h - 80);
+
+      // Subtle diagonal metallic sheen
+      const sheen = ctx.createLinearGradient(0, 0, w, h * 0.65);
+      sheen.addColorStop(0, 'rgba(255, 248, 220, 0)');
+      sheen.addColorStop(0.46, 'rgba(255, 248, 220, 0.14)');
+      sheen.addColorStop(0.54, 'rgba(255, 248, 220, 0)');
+      ctx.fillStyle = sheen;
+      ctx.fillRect(44, 44, w - 88, h - 88);
+    } else {
+      ctx.strokeStyle =
+        shape === 'ribbon'
+          ? SHAPE_TOKENS.ribbonBorder
+          : shape === 'botanical'
+            ? SHAPE_TOKENS.botanicalBorder
+            : `${textColor}33`;
+      ctx.lineWidth = shape === 'ribbon' ? 16 : 4;
+      ctx.strokeRect(40, 40, w - 80, h - 80);
+    }
   }
 
   if (shape === 'goldfoil') {
@@ -80,15 +97,27 @@ export function drawShapeDecorations(
       ctx.stroke();
     }
   } else if (shape === 'washi') {
+    // Deterministic fine paper fibers + organic grain speckles
     ctx.strokeStyle = `${textColor}14`;
-    ctx.lineWidth = 2;
-    for (let i = 0; i < 48; i += 1) {
-      const x = ((i * 197) % (w - 160)) + 80;
-      const y = ((i * 313) % (h - 160)) + 80;
+    ctx.lineWidth = 1.6;
+    for (let i = 0; i < 64; i += 1) {
+      const hash = ((i + 1) * 2654435761) >>> 0;
+      const x = (hash % (w - 140)) + 70;
+      const y = (((hash >>> 10) * 197) % (h - 140)) + 70;
+      const len = 16 + (hash % 24);
+      const dy = ((hash >>> 4) % 13) - 6;
       ctx.beginPath();
       ctx.moveTo(x, y);
-      ctx.lineTo(x + 28, y + 6);
+      ctx.quadraticCurveTo(x + len * 0.5, y + dy * 0.4, x + len, y + dy);
       ctx.stroke();
+    }
+    ctx.fillStyle = `${textColor}0C`;
+    for (let j = 0; j < 180; j += 1) {
+      const h2 = ((j + 17) * 2246822519) >>> 0;
+      const gx = (h2 % (w - 96)) + 48;
+      const gy = (((h2 >>> 11) * 313) % (h - 96)) + 48;
+      const r = 1 + (h2 % 2);
+      ctx.fillRect(gx, gy, r, r);
     }
   } else if (shape === 'ribbon') {
     ctx.fillStyle = SHAPE_TOKENS.ribbonTab;
@@ -148,10 +177,12 @@ export function drawSealStamp(
   stampText: string,
   fontStack: string,
   w: number,
-  h: number
+  h: number,
+  sealMark?: string
 ): void {
   const cx = w - 130;
   const cy = h - 120;
+  const label = (sealMark?.trim() || stampText || '感謝').slice(0, 2);
   ctx.save();
   ctx.translate(cx, cy);
   ctx.rotate((THEME_TOKENS.sealRotateDeg * Math.PI) / 180);
@@ -162,8 +193,8 @@ export function drawSealStamp(
   ctx.fillStyle = THEME_TOKENS.sealColor;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.font = `700 28px ${fontStack}`;
-  ctx.fillText((stampText || '感謝').slice(0, 2), 0, 2);
+  ctx.font = `700 ${label.length === 1 ? 36 : 28}px ${fontStack}`;
+  ctx.fillText(label, 0, 2);
   ctx.restore();
 }
 
@@ -186,7 +217,7 @@ export function drawCanvasStamps(
     ctx.scale(sizeScale, sizeScale);
     for (const p of def.paths) {
       const path = new Path2D(p.d);
-      if (p.fill !== 'none') {
+      if (p.fill && p.fill !== 'none') {
         ctx.fillStyle = p.fill;
         ctx.fill(path);
       }

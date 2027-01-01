@@ -1,0 +1,120 @@
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #1b1716;
+  --surface: #25201e;
+  --ink: #f4ede8;
+  --muted: #cbbdb5;
+  --accent: #e0765f;
+  --border: #3d3430;
+}
+
+:root[data-theme="dark"] body {
+  background: radial-gradient(circle at 85% 4%, #2c2320 0%, var(--bg) 58%);
+  color: var(--ink);
+}
+
+:root[data-theme="dark"] .hero__badge {
+  background: #3b241f;
+  color: #fbd5cb;
+  border-color: #5c372f;
+}
+
+:root[data-theme="dark"] .btn-hero-demo,
+:root[data-theme="dark"] .closing-chip {
+  background: #2f2320;
+  color: #f7c5b8;
+  border-color: #c46854;
+}
+
+:root[data-theme="dark"] .hero__trust {
+  color: var(--muted);
+}
+
+:root[data-theme="dark"] .mood-pill {
+  background: #2a2421;
+  color: var(--muted);
+}
+
+:root[data-theme="dark"] .mood-pill--active {
+  background: #f4ede8;
+  border-color: #f4ede8;
+  color: #1b1716;
+}
+
+:root[data-theme="dark"] .metrics-badge {
+  background: #332c29;
+  color: var(--muted);
+}
+
+:root[data-theme="dark"] .metrics-badge--warm {
+  background: #1f3527;
+  color: #a9e5bc;
+}
+
+:root[data-theme="dark"] .field input,
+:root[data-theme="dark"] .field textarea,
+:root[data-theme="dark"] .seal-mark-input {
+  background: #1f1b19;
+  color: var(--ink);
+  border-color: var(--border);
+}
+
+:root[data-theme="dark"] .phrase-box,
+:root[data-theme="dark"] .setting-row {
+  background: #1f1b19;
+}
+
+:root[data-theme="dark"] .phrase-tab,
+:root[data-theme="dark"] .phrase-chip,
+:root[data-theme="dark"] .btn-reset-draft,
+:root[data-theme="dark"] .btn-random,
+:root[data-theme="dark"] .opt-btn,
+:root[data-theme="dark"] .sheet-tab,
+:root[data-theme="dark"] .stamp-pick-btn,
+:root[data-theme="dark"] .mute-fab,
+:root[data-theme="dark"] .btn-share--copy {
+  background: #2c2623;
+  color: var(--ink);
+  border-color: var(--border);
+}
+
+:root[data-theme="dark"] .opt-btn--active {
+  background: #472821;
+  border-color: var(--accent);
+  color: #ffdcd3;
+}
+
+:root[data-theme="dark"] .bottom-sheet,
+:root[data-theme="dark"] .settings-modal,
+:root[data-theme="dark"] .png-fallback {
+  background: var(--surface);
+  color: var(--ink);
+}
+
+:root[data-theme="dark"] .sheet-close {
+  background: #f4ede8;
+  color: #1b1716;
+}
+
+:root[data-theme="dark"] .ime-assist-bar,
+:root[data-theme="dark"] .mobile-mini-preview {
+  background: rgba(37, 32, 30, 0.96);
+  border-color: var(--border);
+  color: var(--ink);
+}
+
+:root[data-theme="dark"] .proofread-bar {
+  background: #332919;
+  border-color: #6b5324;
+  color: #fde68a;
+}
+
+:root[data-theme="dark"] .proofread-fix {
+  background: #25201e;
+  color: #fcd34d;
+  border-color: #b45309;
+}
+
+:root[data-theme="dark"] .proofread-note {
+  color: #fde68a;
+}

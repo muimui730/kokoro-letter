@@ -127,3 +127,10 @@ export function getPhraseSuggestions(recipient: RecipientId, mood: MoodId): Phra
     closings: [...base.closings, moodExtra.closing],
   };
 }
+
+export const LOW_PRESSURE_CHIPS: readonly string[] = [
+  'お返事お気遣いなくね。',
+  'お時間のあるときにゆっくり読んでくださいね。',
+  'どうか無理せず、自分のペースで過ごしてね。',
+  '返信はいらないからね、気持ちだけ届けます。',
+];

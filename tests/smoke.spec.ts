@@ -32,7 +32,7 @@ test.describe('LINE手紙 Zero-Friction MVP & SEO Smoke Suite', () => {
     const lineHref = await page.getByTestId('share-line').getAttribute('href');
     const xHref = await page.getByTestId('share-x').getAttribute('href');
     expect(lineHref).toMatch(/^https:\/\/social-plugins\.line\.me\/lineit\/share\?url=/);
-    expect(xHref).toMatch(/^https:\/\/twitter\.com\/intent\/tweet\?/);
+    expect(xHref).toMatch(/^https:\/\/x\.com\/intent\/post\?/);
 
     const initialShareUrl = await page.getByTestId('copy-url').getAttribute('data-share-url');
     expect(initialShareUrl).toContain('#t=partner-thanks');

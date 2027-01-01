@@ -23,9 +23,9 @@ function makeMeasureFn(ctx: Canvas2DContext): MeasureTextFn {
 }
 
 function getBaseHeight(state: LetterState): number {
-  return state.style.aspectRatio === '1:1'
-    ? THEME_TOKENS.squareHeight
-    : THEME_TOKENS.portraitHeight;
+  if (state.style.aspectRatio === '1:1') return THEME_TOKENS.squareHeight;
+  if (state.style.aspectRatio === '9:16') return THEME_TOKENS.storyHeight;
+  return THEME_TOKENS.portraitHeight;
 }
 
 export function computeCanvasDimensions(
@@ -139,7 +139,7 @@ export function drawLetterToContext(
     ctx.restore();
   }
 
-  drawSealStamp(ctx, state.stamp || '感謝', fontStack, width, height);
+  drawSealStamp(ctx, state.stamp || '感謝', fontStack, width, height, state.style.sealMark);
 }
 
 export async function renderLetterToBlob(state: LetterState): Promise<Blob> {

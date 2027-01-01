@@ -1,0 +1,82 @@
+{
+  "/": {
+    "hash": "32630a73fa4879d4c56e1d6e77c1be8c0ab2236fb09b2d57b70813fdcf51a40a",
+    "lastmod": "2027-01-01"
+  },
+  "/partner": {
+    "hash": "00ddb876d8aff67b48e85b6d34b8e3d5fe7646b9eaa283966eeffd1ea01aef64",
+    "lastmod": "2027-01-01"
+  },
+  "/friend": {
+    "hash": "5dee66f5c99d0cc894a16970e1225f08599779c7b88e54b1de73076fc3673bdc",
+    "lastmod": "2027-01-01"
+  },
+  "/family": {
+    "hash": "ab6248e3d35eb710400fbe9e69e6d900d8e6918c11f259a3abe0975cba79a808",
+    "lastmod": "2027-01-01"
+  },
+  "/cheer": {
+    "hash": "ec9d3a4ce3274248a51d99dec9b8b26fc96261d31bb0dd65afbf158608019de1",
+    "lastmod": "2027-01-01"
+  },
+  "/yoroshiku": {
+    "hash": "8276f105ce5fe4855edf0734134219bf7f0bc058d09d6833e315b6fddb9680d0",
+    "lastmod": "2027-01-01"
+  },
+  "/sorry": {
+    "hash": "e61d12f3f938010aad74508d8b4487e57c153c5efc9073604611e141462f393e",
+    "lastmod": "2027-01-01"
+  },
+  "/anniversary": {
+    "hash": "b811d04dce375e4d452b28ec41abe63446461256fa01a8965fb088b2c821eb33",
+    "lastmod": "2027-01-01"
+  },
+  "/parents": {
+    "hash": "1b30f0c32bff87479c68ec3b4eb2a8410b7402657fc72b7a38f22dc4452cac00",
+    "lastmod": "2027-01-01"
+  },
+  "/work": {
+    "hash": "6101530bb97b4a79b1b34162a4a903eade46ce4eaa664d2526ff44bdbe94a972",
+    "lastmod": "2027-01-01"
+  },
+  "/birthday": {
+    "hash": "9272f6933481ea54825c7cb15050b2e027f9dbd0a0e3a744ac889b979ff1b975",
+    "lastmod": "2027-01-01"
+  },
+  "/soubetsu": {
+    "hash": "3db139737e3c76a73b1201602937d5d9e77ee042ebe144c3e23ddb804a8dc66e",
+    "lastmod": "2027-01-01"
+  },
+  "/uchiiwai": {
+    "hash": "e163287f81513ac7823a0fad22fcef66f84418457adce680f6ce9df4392c2d52",
+    "lastmod": "2027-01-01"
+  },
+  "/oshikatsu": {
+    "hash": "03766b2addb13c49f33c2958264a171baa41d3275bf1c27e335fde093757b6f7",
+    "lastmod": "2027-01-01"
+  },
+  "/mother": {
+    "hash": "4f4c38a0c4e0a188c1fc6f1dea01f3b24549fc24cfde2d01d9a87c587e4b0ffc",
+    "lastmod": "2027-01-01"
+  },
+  "/father": {
+    "hash": "06013d14657631c5b6ea7c6d09fa723c90d10b0977995655ee1bba9d198cc153",
+    "lastmod": "2027-01-01"
+  },
+  "/keiro": {
+    "hash": "0791c900d8678697e35239d2c0dfe4ee247bc3103b10d870864eda71c0ae720f",
+    "lastmod": "2027-01-01"
+  },
+  "/sotsugyo": {
+    "hash": "2fd4660ed77ad37683855357446212aa613dee14ceaad8c5e791d8f12e4b6cfc",
+    "lastmod": "2027-01-01"
+  },
+  "/nengajo": {
+    "hash": "4eb147db50c0aa9c74e0e0bdc09833b874cddb7e255cbfa30e3f9cc618a1ca98",
+    "lastmod": "2027-01-01"
+  },
+  "/omimai": {
+    "hash": "608905affa2a5b7cd3bd490e37ac98894ef20ad7496b1c129e3a77e7e4031e84",
+    "lastmod": "2027-01-01"
+  }
+}

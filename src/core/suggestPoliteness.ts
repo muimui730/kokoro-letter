@@ -76,6 +76,32 @@ export function convertBodyPoliteness(body: string, target: PolitenessTier): str
   return out;
 }
 
+const LOW_PRESSURE_REPLACEMENTS: readonly [RegExp, string][] = [
+  [/頑張ってください/g, 'ご自身のペースで過ごしてくださいね'],
+  [/頑張って/g, '自分のペースで過ごしてね'],
+  [/がんばって/g, '自分のペースで過ごしてね'],
+  [/早く元気になって/g, 'ゆっくり休んでね'],
+  [/お返事待って(?:ます|います|るよ|るね)/g, 'お返事はお気遣いなく、お時間のあるときに読んでくださいね'],
+  [/返信(?:ください|してね|待ってるよ)/g, 'お返事はお気遣いなく大丈夫です'],
+  [/無理して/g, '無理せず'],
+  [/絶対/g, 'きっと'],
+];
+
+export const LOW_PRESSURE_PHRASES: readonly string[] = [
+  'お返事はお気遣いなく、お時間のあるときに読んでね。',
+  '返信は不要ですので、気持ちだけ受け取っていただけたら嬉しいです。',
+  'どうか無理せず、自分のペースで過ごしてね。',
+  '落ち着いたタイミングでふと思い出してもらえたら十分です。',
+];
+
+export function convertBodyToLowPressure(body: string): string {
+  let out = body;
+  for (const [pattern, replacement] of LOW_PRESSURE_REPLACEMENTS) {
+    out = out.replace(pattern, replacement);
+  }
+  return out;
+}
+
 const SEASONAL_BY_MONTH: Record<number, { label: string; warm: string; formal: string }> = {
   1: { label: '1月・新春', warm: '新しい一年が、笑顔あふれる素敵な年になりますように。', formal: '本年も変わらぬご厚誼を賜りますようお願い申し上げます。' },
   2: { label: '2月・余寒', warm: 'まだまだ寒い日が続くけれど、暖かくして過ごしてね。', formal: '余寒なお厳しき折、どうかご自愛くださいますようお祈り申し上げます。' },

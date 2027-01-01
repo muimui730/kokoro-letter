@@ -20,3 +20,8 @@ kokoro-letter (LINE手紙) Open Source Licenses
 5. zod (https://github.com/colinhacks/zod)
    License: MIT License
    Copyright (c) 2020 Colin McDonnell
+
+6. Klee One (https://github.com/fontworks-fonts/Klee)
+   License: SIL Open Font License, Version 1.1 (OFL-1.1)
+   Copyright (c) 2020 The Klee Project Authors (Fontworks Inc.)
+   Local WOFF2 subsets bundled from @fontsource/klee-one (OFL-1.1).

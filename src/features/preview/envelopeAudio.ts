@@ -51,3 +51,29 @@ export function playEnvelopeOpenSound(muted: boolean): void {
     // Audio playback failure never blocks letter reveal
   }
 }
+
+export function playScratchTickSound(muted: boolean): void {
+  if (muted || typeof window === 'undefined') return;
+  const AudioCtx =
+    window.AudioContext ||
+    (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  if (!AudioCtx) return;
+  try {
+    const ctx = new AudioCtx();
+    void ctx.resume();
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(920, now);
+    osc.frequency.exponentialRampToValueAtTime(420, now + 0.06);
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.05, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+    osc.connect(gain).connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.08);
+    setTimeout(() => void ctx.close(), 200);
+  } catch {
+    // Ignore audio errors
+  }
+}

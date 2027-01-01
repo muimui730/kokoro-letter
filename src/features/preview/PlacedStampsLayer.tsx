@@ -1,4 +1,4 @@
-import { useEffect, useState, type RefObject } from 'react';
+import { useEffect, useState, type KeyboardEvent, type RefObject } from 'react';
 import type { StampInstance } from '../../core/letter';
 import {
   moveStampById,
@@ -17,6 +17,8 @@ interface PlacedStampsLayerProps {
   onSelectStamp?: (id: string | null) => void;
   onUpdateStamps?: (updater: (prev: readonly StampInstance[]) => StampInstance[]) => void;
 }
+
+const clampCoord = (v: number): number => Math.min(0.94, Math.max(0.06, v));
 
 export function PlacedStampsLayer({
   stamps,
@@ -58,6 +60,35 @@ export function PlacedStampsLayer({
     return () => el.removeEventListener('pointerdown', onCardTap);
   }, [readOnly, selectedStampId, cardRef, onUpdateStamps]);
 
+  function handleStampKeyDown(e: KeyboardEvent<HTMLDivElement>, inst: StampInstance): void {
+    if (readOnly || !onUpdateStamps) return;
+    const step = e.shiftKey ? 0.05 : 0.015;
+    if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      onSelectStamp?.(inst.id);
+      onUpdateStamps((prev) => moveStampById(prev, inst.id, inst.x, clampCoord(inst.y - step)));
+    } else if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      onSelectStamp?.(inst.id);
+      onUpdateStamps((prev) => moveStampById(prev, inst.id, inst.x, clampCoord(inst.y + step)));
+    } else if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      onSelectStamp?.(inst.id);
+      onUpdateStamps((prev) => moveStampById(prev, inst.id, clampCoord(inst.x - step), inst.y));
+    } else if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      onSelectStamp?.(inst.id);
+      onUpdateStamps((prev) => moveStampById(prev, inst.id, clampCoord(inst.x + step), inst.y));
+    } else if (e.key === 'Delete' || e.key === 'Backspace') {
+      e.preventDefault();
+      onUpdateStamps((prev) => removeStampById(prev, inst.id));
+      onSelectStamp?.(null);
+    } else if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      onSelectStamp?.(inst.id);
+    }
+  }
+
   return (
     <>
       {stamps.map((inst) => {
@@ -66,13 +97,22 @@ export function PlacedStampsLayer({
         return (
           <div
             key={inst.id}
-            className={isSelected ? 'placed-stamp placed-stamp--selected' : 'placed-stamp'}
+            role={readOnly ? undefined : 'button'}
+            tabIndex={readOnly ? undefined : 0}
+            aria-label={readOnly ? def.label : `${def.label}スタンプ（矢印キーで移動・Deleteで削除）`}
+            aria-pressed={readOnly ? undefined : isSelected}
+            className={
+              isSelected
+                ? 'placed-stamp stamp-item placed-stamp--selected'
+                : 'placed-stamp stamp-item'
+            }
             data-testid={`placed-stamp-${inst.stampId}`}
             style={{
               left: `${inst.x * 100}%`,
               top: `${inst.y * 100}%`,
               transform: `translate(-50%, -50%) scale(${inst.scale}) rotate(${inst.rotate ?? 0}deg)`,
             }}
+            onKeyDown={(e) => handleStampKeyDown(e, inst)}
             onPointerDown={(e) => {
               if (readOnly) return;
               e.stopPropagation();

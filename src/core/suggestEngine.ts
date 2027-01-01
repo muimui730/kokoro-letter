@@ -17,11 +17,18 @@ export type {
 } from './suggestTypes';
 export {
   convertBodyPoliteness,
+  convertBodyToLowPressure,
   defaultPolitenessForRecipient,
   getMonthlySeasonGreeting,
+  LOW_PRESSURE_PHRASES,
   POLITENESS_TIERS,
 } from './suggestPoliteness';
-export { MICRO_SCENES } from './suggestMicroScenes';
+export {
+  filterMicroScenes,
+  MICRO_SCENES,
+  prioritizeSeasonalMicroScenes,
+} from './suggestMicroScenes';
+export { getUpcomingSeasonalEvents, type CalendarEvent } from './suggestCalendar';
 
 const TITLES_BY_MOOD: Record<MoodId, Record<PolitenessTier, readonly string[]>> = {
   thanks: {

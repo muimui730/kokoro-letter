@@ -1,4 +1,5 @@
-import type { MicroSceneItem } from './suggestTypes';
+import { getUpcomingSeasonalEvents } from './suggestCalendar';
+import type { MicroSceneItem, SeasonalSceneResult } from './suggestTypes';
 
 export const MICRO_SCENES: readonly MicroSceneItem[] = [
   {
@@ -178,3 +179,45 @@ export const MICRO_SCENES: readonly MicroSceneItem[] = [
     ritual: 'seal',
   },
 ];
+
+export function filterMicroScenes(
+  query: string,
+  scenes: readonly MicroSceneItem[] = MICRO_SCENES
+): MicroSceneItem[] {
+  const normalized = query.trim().toLowerCase();
+  if (!normalized) {
+    return [...scenes];
+  }
+  const terms = normalized.split(/\s+/).filter(Boolean);
+  return scenes.filter((item) => {
+    const haystack = `${item.badge} ${item.label} ${item.title} ${item.body}`.toLowerCase();
+    return terms.every((term) => haystack.includes(term));
+  });
+}
+
+export function prioritizeSeasonalMicroScenes(
+  scenes: readonly MicroSceneItem[] = MICRO_SCENES,
+  now: Date = new Date()
+): SeasonalSceneResult {
+  const events = getUpcomingSeasonalEvents(now, 14);
+  const pinnedSet = new Set<string>();
+  for (const event of events) {
+    for (const id of event.sceneIds) {
+      pinnedSet.add(id);
+    }
+  }
+  const pinned: MicroSceneItem[] = [];
+  const rest: MicroSceneItem[] = [];
+  for (const scene of scenes) {
+    if (pinnedSet.has(scene.id)) {
+      pinned.push(scene);
+    } else {
+      rest.push(scene);
+    }
+  }
+  return {
+    items: [...pinned, ...rest],
+    pinnedIds: Array.from(pinnedSet),
+    activeEventLabels: events.map((e) => e.label),
+  };
+}

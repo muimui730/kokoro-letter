@@ -120,4 +120,12 @@ export const EXTRA_STAMP_DEFS = [
       { d: 'M24 32C24 32 16 26 16 21C16 18 18.2 16 20.8 16C22.4 16 23.5 17 24 18C24.5 17 25.6 16 27.2 16C29.8 16 32 18 32 21C32 26 24 32 24 32Z', fill: '#C95B48' },
     ],
   },
+  {
+    id: 'no_return_ticket',
+    label: 'お返しおやすみ券',
+    paths: [
+      { d: 'M6 15H42V21A3 3 0 0 0 42 27V33H6V27A3 3 0 0 0 6 21Z', fill: '#FFF4E2', stroke: '#C87D55', strokeWidth: 2 },
+      { d: 'M14 21H34M14 27H28', stroke: '#8C4D30', strokeWidth: 2 },
+    ],
+  },
 ] as const;

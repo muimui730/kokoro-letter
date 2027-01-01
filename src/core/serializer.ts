@@ -22,6 +22,8 @@ export type DeserializeResult =
   | { ok: true; state: LetterState }
   | { ok: false; reason: string };
 
+export type LetterDecodeResult = DeserializeResult;
+
 export function fnv1a32Hex(input: string): string {
   let hash = 0x811c9dc5;
   for (let i = 0; i < input.length; i += 1) {
@@ -31,25 +33,75 @@ export function fnv1a32Hex(input: string): string {
   return (hash >>> 0).toString(16).padStart(8, '0');
 }
 
-export function serializeLetterState(
+function buildCompactJson(
   state: LetterState,
   templates?: readonly LetterTemplate[]
-): string {
+): { token?: string; json?: string } {
   const safe = clampLetterState(state);
   const baseTpl = templates?.find((item) => item.id === safe.templateId);
   if (baseTpl) {
     const diff = buildTemplateDelta(safe, baseTpl);
-    if (diff === null) {
-      return `t:${baseTpl.id}`;
-    }
-    const deltaCompressed = lz.compressToEncodedURIComponent(
-      JSON.stringify([3, baseTpl.id, diff])
-    );
-    return `${deltaCompressed}.${fnv1a32Hex(deltaCompressed)}`;
+    if (diff === null) return { token: `t:${baseTpl.id}` };
+    return { json: JSON.stringify([3, baseTpl.id, diff]) };
   }
+  return { json: JSON.stringify(serializeV2Payload(safe)) };
+}
 
-  const compressed = lz.compressToEncodedURIComponent(JSON.stringify(serializeV2Payload(safe)));
+function parseCompactJson(
+  raw: string,
+  templates?: readonly LetterTemplate[]
+): DeserializeResult {
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (
+      Array.isArray(parsed) &&
+      parsed[0] === 3 &&
+      typeof parsed[1] === 'string' &&
+      typeof parsed[2] === 'object' &&
+      parsed[2] !== null
+    ) {
+      const baseTpl = templates?.find((item) => item.id === parsed[1]);
+      if (!baseTpl) return { ok: false, reason: 'unknown_template' };
+      const restoredDelta = applyTemplateDelta(baseTpl, parsed[2] as Record<string, unknown>);
+      return restoredDelta
+        ? { ok: true, state: restoredDelta }
+        : { ok: false, reason: 'invalid_enum' };
+    }
+    const v2State = deserializeV2Payload(parsed);
+    return v2State ? { ok: true, state: v2State } : { ok: false, reason: 'invalid_shape_or_enum' };
+  } catch {
+    return { ok: false, reason: 'parse_error' };
+  }
+}
+
+export function serializeLetterState(
+  state: LetterState,
+  templates?: readonly LetterTemplate[]
+): string {
+  const built = buildCompactJson(state, templates);
+  if (built.token) return built.token;
+  const compressed = lz.compressToEncodedURIComponent(built.json ?? '');
   return `${compressed}.${fnv1a32Hex(compressed)}`;
+}
+
+export async function serializeLetterStateAsync(
+  state: LetterState,
+  templates?: readonly LetterTemplate[]
+): Promise<string> {
+  const built = buildCompactJson(state, templates);
+  if (built.token) return built.token;
+  const json = built.json ?? '';
+  const compressed = lz.compressToEncodedURIComponent(json);
+  const v3Token = `${compressed}.${fnv1a32Hex(compressed)}`;
+
+  if (typeof CompressionStream !== 'function') return v3Token;
+  try {
+    const { encodePayloadV4 } = await import('./compressionV4');
+    const v4Token = await encodePayloadV4(json);
+    return v4Token.length < v3Token.length ? v4Token : v3Token;
+  } catch {
+    return v3Token;
+  }
 }
 
 export function resolveTemplateToken(
@@ -75,31 +127,22 @@ export function deserializeLetterState(
   const checksum = payload.slice(dotIdx + 1);
   if (fnv1a32Hex(compressed) !== checksum) return { ok: false, reason: 'checksum_mismatch' };
 
-  try {
-    const raw = lz.decompressFromEncodedURIComponent(compressed);
-    if (!raw) return { ok: false, reason: 'decompress_failed' };
-    const parsed: unknown = JSON.parse(raw);
+  const raw = lz.decompressFromEncodedURIComponent(compressed);
+  if (!raw) return { ok: false, reason: 'decompress_failed' };
+  return parseCompactJson(raw, templates);
+}
 
-    if (
-      Array.isArray(parsed) &&
-      parsed[0] === 3 &&
-      typeof parsed[1] === 'string' &&
-      typeof parsed[2] === 'object' &&
-      parsed[2] !== null
-    ) {
-      const baseTpl = templates?.find((item) => item.id === parsed[1]);
-      if (!baseTpl) return { ok: false, reason: 'unknown_template' };
-      const restoredDelta = applyTemplateDelta(baseTpl, parsed[2] as Record<string, unknown>);
-      return restoredDelta
-        ? { ok: true, state: restoredDelta }
-        : { ok: false, reason: 'invalid_enum' };
-    }
-
-    const v2State = deserializeV2Payload(parsed);
-    return v2State ? { ok: true, state: v2State } : { ok: false, reason: 'invalid_shape_or_enum' };
-  } catch {
-    return { ok: false, reason: 'parse_error' };
+export async function deserializeLetterStateAsync(
+  payload: string,
+  templates?: readonly LetterTemplate[]
+): Promise<DeserializeResult> {
+  if (payload.startsWith('4_')) {
+    const { decodePayloadV4 } = await import('./compressionV4');
+    const raw = await decodePayloadV4(payload);
+    if (!raw) return { ok: false, reason: 'v4_decode_failed' };
+    return parseCompactJson(raw, templates);
   }
+  return deserializeLetterState(payload, templates);
 }
 
 export function hydrateHashToState(
@@ -112,4 +155,61 @@ export function hydrateHashToState(
   if (extracted.mode === 'd') return deserializeLetterState(extracted.payload, templates);
   const legacy = decodeLegacyTokenToState(extracted.token);
   return legacy ? { ok: true, state: legacy } : { ok: false, reason: 'legacy_invalid' };
+}
+
+export async function hydrateHashToStateAsync(
+  hash: string,
+  templates: readonly LetterTemplate[]
+): Promise<DeserializeResult | null> {
+  const extracted = extractHashState(hash);
+  if (extracted.mode === 'none') return null;
+  if (extracted.mode === 't') return resolveTemplateToken(extracted.templateId, templates);
+  if (extracted.mode === 'd') return deserializeLetterStateAsync(extracted.payload, templates);
+  const legacy = decodeLegacyTokenToState(extracted.token);
+  return legacy ? { ok: true, state: legacy } : { ok: false, reason: 'legacy_invalid' };
+}
+
+function tokenToHash(token: string): string {
+  return token.startsWith('t:') ? `#t=${encodeURIComponent(token.slice(2))}` : `#d=${token}`;
+}
+
+export function encodeLetter(
+  state: LetterState,
+  templates?: readonly LetterTemplate[]
+): string {
+  return tokenToHash(serializeLetterState(state, templates));
+}
+
+export function decodeLetter(
+  hash: string,
+  templates?: readonly LetterTemplate[]
+): LetterDecodeResult {
+  const extracted = extractHashState(hash);
+  if (extracted.mode === 't') {
+    return templates ? resolveTemplateToken(extracted.templateId, templates) : { ok: false, reason: 'unknown_template' };
+  }
+  if (extracted.mode === 'd') return deserializeLetterState(extracted.payload, templates);
+  if (extracted.mode === 'legacy') {
+    const legacy = decodeLegacyTokenToState(extracted.token);
+    return legacy ? { ok: true, state: legacy } : { ok: false, reason: 'legacy_invalid' };
+  }
+  return { ok: false, reason: 'empty_hash' };
+}
+
+export async function encodeLetterAsync(
+  state: LetterState,
+  templates?: readonly LetterTemplate[]
+): Promise<string> {
+  return tokenToHash(await serializeLetterStateAsync(state, templates));
+}
+
+export async function decodeLetterAsync(
+  hash: string,
+  templates?: readonly LetterTemplate[]
+): Promise<LetterDecodeResult> {
+  const extracted = extractHashState(hash);
+  if (extracted.mode === 'd' && extracted.payload.startsWith('4_')) {
+    return deserializeLetterStateAsync(extracted.payload, templates);
+  }
+  return decodeLetter(hash, templates);
 }

@@ -15,7 +15,7 @@ test.describe('Phase 2 Comprehensive Quality & Feature Audit', () => {
     const xHref = await page.getByTestId('share-x').getAttribute('href');
     expect(lineHref).toContain('https://social-plugins.line.me/lineit/share?url=');
     expect(decodeURIComponent(lineHref ?? '')).toContain('#t=partner-cheer');
-    expect(xHref).toContain('https://twitter.com/intent/tweet?');
+    expect(xHref).toContain('https://x.com/intent/post?');
     expect(decodeURIComponent(xHref ?? '')).toContain('#t=partner-cheer');
   });
 
@@ -34,6 +34,11 @@ test.describe('Phase 2 Comprehensive Quality & Feature Audit', () => {
   test('3. stamp + color round-trip via #d= URL and 3D envelope reveal', async ({ page, context }) => {
     await page.goto('/');
     await page.getByTestId('body-textarea').fill('スタンプと背景色の往復テストです。');
+    await expect
+      .poll(async () => page.getByTestId('copy-url').getAttribute('data-share-url'))
+      .toContain('#d=');
+    const beforeCustomUrl = await page.getByTestId('copy-url').getAttribute('data-share-url');
+
     await page.getByTestId('open-customize').click();
     await expect(page.getByTestId('customize-sheet')).toBeVisible();
 
@@ -45,7 +50,7 @@ test.describe('Phase 2 Comprehensive Quality & Feature Audit', () => {
     await expect(page.getByTestId('placed-stamp-bouquet')).toBeVisible();
     await expect
       .poll(async () => page.getByTestId('copy-url').getAttribute('data-share-url'))
-      .toContain('#d=');
+      .not.toBe(beforeCustomUrl);
     const shareUrl = await page.getByTestId('copy-url').getAttribute('data-share-url');
     expect(shareUrl!.length).toBeLessThan(260);
     const hash = shareUrl!.slice(shareUrl!.indexOf('#'));

@@ -40,7 +40,7 @@ test.describe('Phase 3 Production Release Audit Gates', () => {
       const html = await fs.readFile(path.join(DIST_DIR, item.file), 'utf-8');
       expect(html).toContain('<link rel="canonical"');
       expect(html).toContain('property="og:image"');
-      expect(html).toContain('/ogp.png');
+      expect(html).toContain('/ogp/');
       expect(html).toContain('name="twitter:card" content="summary_large_image"');
 
       await page.goto(item.route);
@@ -155,6 +155,10 @@ test.describe('Phase 3 Production Release Audit Gates', () => {
     await page.getByTestId('ps-input').fill('追伸：返信は落ち着いてからで大丈夫だよ。');
     await page.getByTestId('phrase-tab-phrases').click();
     await page.getByRole('button', { name: /\+ .*大切な関係だから/ }).click();
+    await expect
+      .poll(async () => page.getByTestId('copy-url').getAttribute('data-share-url'))
+      .toContain('#d=');
+    const beforeCustomUrl = await page.getByTestId('copy-url').getAttribute('data-share-url');
 
     await page.getByTestId('open-customize').click();
     await page.getByTestId('shape-goldfoil').click();
@@ -170,7 +174,7 @@ test.describe('Phase 3 Production Release Audit Gates', () => {
 
     await expect
       .poll(async () => page.getByTestId('copy-url').getAttribute('data-share-url'))
-      .toContain('#d=');
+      .not.toBe(beforeCustomUrl);
     const shareUrl = await page.getByTestId('copy-url').getAttribute('data-share-url');
     const hash = shareUrl!.slice(shareUrl!.indexOf('#'));
 
@@ -222,6 +226,7 @@ test.describe('Phase 3 Production Release Audit Gates', () => {
     await expect(textarea).toHaveValue(/昨日の打ち合わせ/);
 
     // Kintsugi paper + Mizuhiki unboxing ritual + #d= round-trip + 3-sec quick reply
+    const beforeCustomUrl = await page.getByTestId('copy-url').getAttribute('data-share-url');
     await page.getByTestId('open-customize').click();
     await expect(page.getByTestId('customize-sheet')).toBeVisible();
     await page.getByTestId('shape-kintsugi').click();
@@ -230,8 +235,9 @@ test.describe('Phase 3 Production Release Audit Gates', () => {
 
     await expect
       .poll(async () => page.getByTestId('copy-url').getAttribute('data-share-url'))
-      .toContain('#d=');
+      .not.toBe(beforeCustomUrl);
     const shareUrl = await page.getByTestId('copy-url').getAttribute('data-share-url');
+    expect(shareUrl).toContain('#d=');
     const hash = shareUrl!.slice(shareUrl!.indexOf('#'));
 
     const page2 = await context.newPage();

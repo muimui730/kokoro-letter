@@ -10,17 +10,11 @@ import { useRouteSeo } from './features/seo/useRouteSeo';
 
 const ShareBar = lazy(() => import('./features/share/ShareBar'));
 const EditorPanel = lazy(() => import('./features/instant-editor/EditorPanel'));
-const ReceivedBanner = lazy(() =>
-  import('./features/settings/ReceivedBanner').then((m) => ({ default: m.ReceivedBanner }))
-);
+const ReceivedBanner = lazy(() => import('./features/settings/ReceivedBanner'));
 const CustomizeSheet = lazy(() => import('./features/instant-editor/CustomizeSheet'));
 const SettingsModal = lazy(() => import('./features/settings/SettingsModal'));
-const EnvelopeOverlay = lazy(() =>
-  import('./features/preview/EnvelopeOverlay').then((m) => ({ default: m.EnvelopeOverlay }))
-);
-const CorruptedUrlView = lazy(() =>
-  import('./features/preview/CorruptedUrlView').then((m) => ({ default: m.CorruptedUrlView }))
-);
+const EnvelopeOverlay = lazy(() => import('./features/preview/EnvelopeOverlay'));
+const CorruptedUrlView = lazy(() => import('./features/preview/CorruptedUrlView'));
 
 interface AppProps {
   initialRoute?: SeoRouteMeta;
@@ -91,6 +85,7 @@ export function App({
               toName={studio.state.toName}
               envelopeColor={studio.state.style.envelopeColor}
               ritual={studio.state.style.envelopeRitual}
+              sealMark={studio.state.style.sealMark}
               muted={!studio.settings.soundEnabled}
               onToggleMute={() => studio.updateSettings({ soundEnabled: !studio.settings.soundEnabled })}
               onOpened={studio.finishEnvelopeOpen}
@@ -132,7 +127,16 @@ export function App({
                 />
                 {hydrated ? (
                   <Suspense fallback={<div className="share-bar share-bar--placeholder" aria-busy="true" />}>
-                    <ShareBar state={studio.state} routePath={withBase('/')} />
+                    <ShareBar
+                      state={studio.state}
+                      routePath={withBase('/')}
+                      readOnly={studio.viewMode === 'received'}
+                      onAddRelay={(entry) =>
+                        studio.patchState({
+                          relayEntries: [...(studio.state.relayEntries ?? []), entry].slice(0, 6),
+                        })
+                      }
+                    />
                   </Suspense>
                 ) : (
                   <div className="share-bar share-bar--placeholder" aria-hidden="true" />

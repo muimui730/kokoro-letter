@@ -21,13 +21,24 @@ export type PaperShape =
   | 'polaroid'
   | 'airmail'
   | 'kintsugi';
-export type AspectRatio = '3:4' | '1:1';
+export type AspectRatio = '3:4' | '1:1' | '9:16';
 export type FontFamilyId = 'mincho' | 'gothic' | 'handwriting' | 'rounded';
 export type TextAlign = 'left' | 'center';
 export type WritingMode = 'horizontal' | 'vertical';
 export type FrameDecor = 'none' | 'corners' | 'sparkles' | 'dots';
 export type EnvelopeColor = 'craft' | 'sakura' | 'navy' | 'sage' | 'ivory';
-export type EnvelopeRitual = 'seal' | 'mizuhiki' | 'hanabira' | 'starlight';
+export type EnvelopeRitual =
+  | 'seal'
+  | 'mizuhiki'
+  | 'hanabira'
+  | 'starlight'
+  | 'scratch'
+  | 'omikuji';
+
+export interface RelayEntry {
+  fromName: string;
+  message: string;
+}
 
 export interface LetterTemplate {
   id: string;
@@ -65,6 +76,7 @@ export interface PaperStyle {
   frameDecor: FrameDecor;
   envelopeColor: EnvelopeColor;
   envelopeRitual: EnvelopeRitual;
+  sealMark?: string;
   lineSpacing: 'normal' | 'relaxed';
 }
 
@@ -80,5 +92,6 @@ export interface LetterState {
   stamp: string;
   style: PaperStyle;
   stamps: StampInstance[];
+  relayEntries?: RelayEntry[];
   initialHash?: string;
 }

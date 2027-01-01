@@ -1,23 +1,45 @@
-import { useState } from 'react';
+import { useContext, useState } from 'react';
 import { composeEpisodeParagraph } from '../../core/suggestEngine';
 import type { PolitenessTier } from '../../core/suggestTypes';
+import { EditorAssistContext } from './useEditorHistory';
 
 interface EpisodeBuilderTabProps {
   tier: PolitenessTier;
   onInsertParagraph: (paragraph: string) => void;
+  onReplaceParagraph?: (paragraph: string) => void;
 }
 
 const MOMENT_CHIPS = ['この前のごはん', '忙しいときのフォロー', 'いつも笑顔でいてくれること'];
 const KINDNESS_CHIPS = ['丁寧に話を聞いてくれたこと', '相手を気づかう一言をかけてくれたこと', '陰でそっと支えてくれたこと'];
 const FEELING_CHIPS = ['またゆっくりお茶しよう', '体調に気をつけて過ごしてね', 'これからもよろしく'];
 
-export function EpisodeBuilderTab({ tier, onInsertParagraph }: EpisodeBuilderTabProps) {
+export function EpisodeBuilderTab({
+  tier,
+  onInsertParagraph,
+  onReplaceParagraph,
+}: EpisodeBuilderTabProps) {
+  const assist = useContext(EditorAssistContext);
   const [moment, setMoment] = useState('');
   const [kindness, setKindness] = useState('');
   const [feeling, setFeeling] = useState('');
   const [noBurden, setNoBurden] = useState(true);
+  const [insertMode, setInsertMode] = useState<'append' | 'replace'>('append');
 
   const preview = composeEpisodeParagraph({ moment, kindness, feeling, noBurden }, tier);
+
+  function handleApply(): void {
+    if (insertMode === 'replace') {
+      if (onReplaceParagraph) {
+        onReplaceParagraph(preview);
+        return;
+      }
+      if (assist) {
+        assist.onReplaceBody(preview);
+        return;
+      }
+    }
+    onInsertParagraph(preview);
+  }
 
   return (
     <div className="episode-builder">
@@ -97,6 +119,25 @@ export function EpisodeBuilderTab({ tier, onInsertParagraph }: EpisodeBuilderTab
         <span>「お返事はいらないよ」の安心一言も添える</span>
       </label>
 
+      <div className="micro-scenes__filters" role="group" aria-label="生成文章の反映方法">
+        <button
+          type="button"
+          data-testid="episode-mode-append"
+          className={insertMode === 'append' ? 'mini-filter mini-filter--active' : 'mini-filter'}
+          onClick={() => setInsertMode('append')}
+        >
+          本文に追記
+        </button>
+        <button
+          type="button"
+          data-testid="episode-mode-replace"
+          className={insertMode === 'replace' ? 'mini-filter mini-filter--active' : 'mini-filter'}
+          onClick={() => setInsertMode('replace')}
+        >
+          本文を差し替え
+        </button>
+      </div>
+
       <p className="builder-preview" aria-label="組み立てプレビュー">
         {preview}
       </p>
@@ -105,9 +146,9 @@ export function EpisodeBuilderTab({ tier, onInsertParagraph }: EpisodeBuilderTab
         type="button"
         className="btn-compose-insert"
         data-testid="compose-episode-btn"
-        onClick={() => onInsertParagraph(preview)}
+        onClick={handleApply}
       >
-        + この文章を本文に追加する
+        {insertMode === 'replace' ? 'この文章で本文を差し替える' : '+ この文章を本文に追加する'}
       </button>
     </div>
   );

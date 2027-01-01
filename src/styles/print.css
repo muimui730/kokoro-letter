@@ -1,0 +1,52 @@
+@page {
+  size: 100mm 148mm;
+  margin: 6mm;
+}
+
+@media print {
+  html,
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .hero,
+  .quick-controls,
+  .editor-panel,
+  .share-bar,
+  .seo-footer-shell,
+  .received-banner,
+  .ime-assist-bar,
+  .mobile-mini-preview,
+  .letter-card__actions,
+  .letter-card__status,
+  .placed-stamp__mini,
+  .envelope-stage,
+  dialog {
+    display: none !important;
+  }
+
+  .page-shell {
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .workspace__grid {
+    display: block !important;
+  }
+
+  .letter-card {
+    margin: 0 auto !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-height: 132mm !important;
+    box-shadow: none !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+    print-color-adjust: exact !important;
+    -webkit-print-color-adjust: exact !important;
+  }
+}

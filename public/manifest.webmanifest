@@ -1,0 +1,20 @@
+{
+  "name": "こころレター — LINEで送れる手紙カード",
+  "short_name": "こころレター",
+  "description": "登録不要・完全ローカルで大切な人へ手紙カードを作ってLINEやXで送れるWebアプリ",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "theme_color": "#c4533e",
+  "background_color": "#f8f2ea",
+  "lang": "ja",
+  "icons": [
+    {
+      "src": "./favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

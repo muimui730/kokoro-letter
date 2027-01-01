@@ -8,6 +8,8 @@ export interface PngActionResult {
   fallbackSuggested: boolean;
 }
 
+export type PngExportResult = PngActionResult;
+
 interface PendingJob {
   resolve: (blob: Blob) => void;
   reject: (err: Error) => void;
@@ -83,7 +85,7 @@ export async function generateLetterPngBlob(state: LetterState): Promise<Blob> {
   return renderLetterToBlob(state);
 }
 
-function triggerDomDownload(blob: Blob, recipient: string): PngActionResult {
+function triggerDomDownload(blob: Blob, filename: string): PngActionResult {
   if (isInAppWebView()) {
     return { ok: false, blob, fallbackSuggested: true };
   }
@@ -92,7 +94,7 @@ function triggerDomDownload(blob: Blob, recipient: string): PngActionResult {
     objectUrl = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = objectUrl;
-    link.download = `kokoro-letter-${recipient}.png`;
+    link.download = filename;
     document.body.appendChild(link);
     link.click();
     link.remove();
@@ -107,9 +109,56 @@ function triggerDomDownload(blob: Blob, recipient: string): PngActionResult {
   }
 }
 
+async function ensureStoryDimensions(blob: Blob, bgColor: string): Promise<Blob> {
+  if (typeof document === 'undefined' || typeof createImageBitmap !== 'function') {
+    return blob;
+  }
+  let bitmap: ImageBitmap | null = null;
+  try {
+    bitmap = await createImageBitmap(blob);
+    const targetW = 1080;
+    const targetH = 1920;
+    if (bitmap.width === targetW && bitmap.height === targetH) {
+      return blob;
+    }
+    const canvas = document.createElement('canvas');
+    canvas.width = targetW;
+    canvas.height = targetH;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return blob;
+    ctx.fillStyle = bgColor || '#FFF8F6';
+    ctx.fillRect(0, 0, targetW, targetH);
+
+    const scale = Math.min((targetW - 72) / bitmap.width, (targetH - 160) / bitmap.height, 1);
+    const drawW = Math.round(bitmap.width * scale);
+    const drawH = Math.round(bitmap.height * scale);
+    const dx = Math.round((targetW - drawW) / 2);
+    const dy = Math.round((targetH - drawH) / 2);
+    ctx.drawImage(bitmap, dx, dy, drawW, drawH);
+
+    return await new Promise<Blob>((resolve) => {
+      canvas.toBlob((out) => resolve(out ?? blob), 'image/png');
+    });
+  } catch {
+    return blob;
+  } finally {
+    bitmap?.close();
+  }
+}
+
 export async function downloadLetterPng(state: LetterState): Promise<PngActionResult> {
   const blob = await generateLetterPngBlob(state);
-  return triggerDomDownload(blob, state.recipient);
+  return triggerDomDownload(blob, `kokoro-letter-${state.recipient}.png`);
+}
+
+export async function downloadStoryPng(state: LetterState): Promise<PngExportResult> {
+  const storyState: LetterState = {
+    ...state,
+    style: { ...state.style, aspectRatio: '9:16' },
+  };
+  const rawBlob = await generateLetterPngBlob(storyState);
+  const storyBlob = await ensureStoryDimensions(rawBlob, state.style.bgColor);
+  return triggerDomDownload(storyBlob, `kokoro-letter-story-${state.recipient}.png`);
 }
 
 export async function shareLetterPng(state: LetterState): Promise<PngActionResult> {
@@ -127,5 +176,5 @@ export async function shareLetterPng(state: LetterState): Promise<PngActionResul
       }
     }
   }
-  return triggerDomDownload(blob, state.recipient);
+  return triggerDomDownload(blob, `kokoro-letter-${state.recipient}.png`);
 }

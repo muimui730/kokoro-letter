@@ -1,6 +1,8 @@
+import { collectMorphProofreadIssues } from './proofreaderMorph';
 import type { ProofreadIssue, ProofreadOptions, ProofreadToken } from './proofreadTypes';
 export type { ProofreadIssue, ProofreadKind, ProofreadOptions, ProofreadToken } from './proofreadTypes';
 export { applyProofreadFix } from './proofreadTypes';
+export { convertCasualToPolitePreview, suggestPoliteConversions } from './proofreaderMorph';
 
 const TYPO_PAIRS: readonly [string, string, string][] = [
   ['ありがとうございいます', 'ありがとうございます', '「い」が重複しています'],
@@ -161,5 +163,6 @@ export function proofreadText(
   if (options.checkToneConsistency) {
     issues.push(...collectToneIssue(text));
   }
+  issues.push(...collectMorphProofreadIssues(text, tokens, options, issues));
   return issues.sort((a, b) => a.start - b.start);
 }

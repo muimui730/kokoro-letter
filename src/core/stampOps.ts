@@ -67,3 +67,18 @@ export function rotateStampById(
 export function removeStampById(prev: readonly StampInstance[], id: string): StampInstance[] {
   return prev.filter((s) => s.id !== id);
 }
+
+export function moveStampLayer(
+  stamps: readonly StampInstance[],
+  id: string,
+  direction: 'forward' | 'backward'
+): StampInstance[] {
+  const index = stamps.findIndex((s) => s.id === id);
+  if (index === -1) return [...stamps];
+  const target = direction === 'forward' ? index + 1 : index - 1;
+  if (target < 0 || target >= stamps.length) return [...stamps];
+  const next = [...stamps];
+  const [item] = next.splice(index, 1);
+  next.splice(target, 0, item);
+  return next;
+}

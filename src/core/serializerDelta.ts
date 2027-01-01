@@ -5,6 +5,7 @@ import {
   type MoodId,
   type PaperStyle,
   type RecipientId,
+  type RelayEntry,
   type StampInstance,
 } from './letter';
 import {
@@ -31,6 +32,7 @@ export interface CompactStyleDiff {
   fd?: string;
   ec?: string;
   er?: string;
+  sm?: string;
   ls?: string;
 }
 
@@ -51,6 +53,7 @@ export interface DeltaDiff {
   st?: string;
   sy?: CompactStyleDiff;
   sp?: CompactStampTuple[];
+  rl?: Array<[string, string]>;
 }
 
 function buildStyleDiff(safe: PaperStyle, base: PaperStyle): CompactStyleDiff | undefined {
@@ -66,6 +69,7 @@ function buildStyleDiff(safe: PaperStyle, base: PaperStyle): CompactStyleDiff | 
   if (safe.frameDecor !== base.frameDecor) sy.fd = safe.frameDecor;
   if (safe.envelopeColor !== base.envelopeColor) sy.ec = safe.envelopeColor;
   if (safe.envelopeRitual !== base.envelopeRitual) sy.er = safe.envelopeRitual;
+  if ((safe.sealMark ?? '') !== (base.sealMark ?? '')) sy.sm = safe.sealMark ?? '';
   if (safe.lineSpacing !== base.lineSpacing) sy.ls = safe.lineSpacing;
   return Object.keys(sy).length > 0 ? sy : undefined;
 }
@@ -104,6 +108,9 @@ export function buildTemplateDelta(safe: LetterState, baseTemplate: LetterTempla
   const sy = buildStyleDiff(safe.style, base.style);
   if (sy) diff.sy = sy;
   if (safe.stamps.length > 0) diff.sp = encodeStampTuples(safe.stamps);
+  if (safe.relayEntries?.length) {
+    diff.rl = safe.relayEntries.map((r) => [r.fromName, r.message]);
+  }
 
   return Object.keys(diff).length > 0 ? diff : null;
 }
@@ -118,7 +125,9 @@ function applyStyleDiff(base: PaperStyle, sy: unknown): PaperStyle | null {
     next.shape = raw.s;
   }
   if (raw.bg !== undefined && typeof raw.bg === 'string') next.bgColor = raw.bg;
-  if (raw.ar !== undefined) next.aspectRatio = raw.ar === '1:1' ? '1:1' : '3:4';
+  if (raw.ar !== undefined) {
+    next.aspectRatio = raw.ar === '1:1' ? '1:1' : raw.ar === '9:16' ? '9:16' : '3:4';
+  }
   if (raw.ff !== undefined) {
     if (typeof raw.ff !== 'string' || !isFontFamilyId(raw.ff)) return null;
     next.fontFamily = raw.ff;
@@ -139,6 +148,7 @@ function applyStyleDiff(base: PaperStyle, sy: unknown): PaperStyle | null {
     if (typeof raw.er !== 'string' || !isEnvelopeRitual(raw.er)) return null;
     next.envelopeRitual = raw.er;
   }
+  if (typeof raw.sm === 'string') next.sealMark = raw.sm || undefined;
   if (raw.ls !== undefined) next.lineSpacing = raw.ls === 'relaxed' ? 'relaxed' : 'normal';
 
   return next;
@@ -203,6 +213,16 @@ export function applyTemplateDelta(
   const stamps = decodeStampTuples(diff.sp);
   if (!stamps) return null;
   next.stamps = stamps;
+
+  if (Array.isArray(diff.rl)) {
+    const relays: RelayEntry[] = [];
+    for (const entry of diff.rl) {
+      if (Array.isArray(entry) && typeof entry[0] === 'string' && typeof entry[1] === 'string') {
+        relays.push({ fromName: entry[0], message: entry[1] });
+      }
+    }
+    if (relays.length > 0) next.relayEntries = relays;
+  }
 
   return clampLetterState(next);
 }

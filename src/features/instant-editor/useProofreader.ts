@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import type { ProofreadIssue } from '../../core/proofreadTypes';
+import type { ProofreadIssue, ProofreadOptions } from '../../core/proofreadTypes';
 
 interface UseProofreaderOptions {
   text: string;
   enabled: boolean;
   activated: boolean;
   checkToneConsistency: boolean;
+  occasionMode?: ProofreadOptions['occasionMode'];
+  quietMode?: boolean;
   isComposing: boolean;
 }
 
@@ -14,6 +16,8 @@ export function useProofreader({
   enabled,
   activated,
   checkToneConsistency,
+  occasionMode = 'default',
+  quietMode = false,
   isComposing,
 }: UseProofreaderOptions): { issues: ProofreadIssue[]; analyzerReady: boolean } {
   const [issues, setIssues] = useState<ProofreadIssue[]>([]);
@@ -52,6 +56,11 @@ export function useProofreader({
     if (isComposing) {
       return;
     }
+    const options: ProofreadOptions = {
+      checkToneConsistency,
+      occasionMode,
+      quietMode,
+    };
     const timer = setTimeout(() => {
       const nextId = seqRef.current + 1;
       seqRef.current = nextId;
@@ -59,17 +68,17 @@ export function useProofreader({
         workerRef.current.postMessage({
           id: nextId,
           text,
-          options: { checkToneConsistency },
+          options,
         });
         return;
       }
       void import('../../core/proofreader').then(({ proofreadText }) => {
-        setIssues(proofreadText(text, undefined, { checkToneConsistency }));
+        setIssues(proofreadText(text, undefined, options));
       });
     }, 300);
 
     return () => clearTimeout(timer);
-  }, [text, enabled, activated, checkToneConsistency, isComposing]);
+  }, [text, enabled, activated, checkToneConsistency, occasionMode, quietMode, isComposing]);
 
   return { issues, analyzerReady };
 }

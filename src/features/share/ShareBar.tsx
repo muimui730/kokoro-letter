@@ -1,10 +1,16 @@
-import { useEffect, useState } from 'react';
-import type { LetterState } from '../../core/letter';
+import { lazy, Suspense, useEffect, useState } from 'react';
+import type { LetterState, RelayEntry } from '../../core/letter';
+import { TEASER_PRESETS, type TeaserPresetId } from '../../core/shareUrl';
 import { useShareLinks } from './useShareLinks';
+
+const QrShareModal = lazy(() => import('./QrShareModal'));
+const RelaySection = lazy(() => import('../preview/RelaySection'));
 
 interface ShareBarProps {
   state: LetterState;
   routePath: string;
+  readOnly?: boolean;
+  onAddRelay?: (entry: RelayEntry) => void;
 }
 
 function copyViaFallback(text: string): boolean {
@@ -21,8 +27,15 @@ function copyViaFallback(text: string): boolean {
   return ok;
 }
 
-export function ShareBar({ state, routePath }: ShareBarProps) {
-  const { shareUrl, lineHref, xHref, tooLongForUrl } = useShareLinks(state, routePath);
+export function ShareBar({ state, routePath, readOnly = false, onAddRelay }: ShareBarProps) {
+  const [teaser, setTeaser] = useState<TeaserPresetId>('none');
+  const [includeHashtag, setIncludeHashtag] = useState(true);
+  const [qrOpen, setQrOpen] = useState(false);
+  const [relayOpen, setRelayOpen] = useState(false);
+  const { shareUrl, lineHref, xHref, tooLongForUrl } = useShareLinks(state, routePath, {
+    teaser,
+    includeHashtag,
+  });
   const [status, setStatus] = useState('');
 
   useEffect(() => {
@@ -53,6 +66,17 @@ export function ShareBar({ state, routePath }: ShareBarProps) {
     await downloadLetterPng(state);
   }
 
+  async function handleSaveStoryPng(): Promise<void> {
+    setStatus('ストーリーズ用 9:16 PNGを作成中…');
+    const { downloadStoryPng } = await import('../preview/pngExportService');
+    const res = await downloadStoryPng(state);
+    setStatus(
+      res.ok
+        ? 'ストーリーズ用（1080×1920）PNGを保存しました！'
+        : 'アプリ内ブラウザのため長押し保存かSafari/Chromeでお試しください'
+    );
+  }
+
   return (
     <div className="share-bar" aria-label="SNSへ即投稿">
       {tooLongForUrl && (
@@ -65,6 +89,49 @@ export function ShareBar({ state, routePath }: ShareBarProps) {
           </button>
         </div>
       )}
+
+      <div
+        style={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          gap: 6,
+          marginBottom: 8,
+          fontSize: 12,
+        }}
+      >
+        <label style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+          <span style={{ color: 'var(--muted)', fontWeight: 700 }}>開封前ひと言:</span>
+          <select
+            value={teaser}
+            aria-label="開封前ひと言プリセット"
+            data-testid="share-teaser-select"
+            onChange={(e) => setTeaser(e.target.value as TeaserPresetId)}
+            style={{
+              border: '1px solid var(--border)',
+              borderRadius: 8,
+              padding: '4px 8px',
+              fontSize: 12,
+              background: '#fffdfb',
+            }}
+          >
+            {TEASER_PRESETS.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label style={{ display: 'inline-flex', alignItems: 'center', gap: 4, cursor: 'pointer' }}>
+          <input
+            type="checkbox"
+            checked={includeHashtag}
+            data-testid="share-hashtag-toggle"
+            onChange={(e) => setIncludeHashtag(e.target.checked)}
+          />
+          <span>#こころレター</span>
+        </label>
+      </div>
 
       <div className="share-bar__buttons">
         <a
@@ -95,9 +162,61 @@ export function ShareBar({ state, routePath }: ShareBarProps) {
           URLコピー
         </button>
       </div>
+
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
+        <button
+          type="button"
+          className="opt-btn"
+          data-testid="open-qr-modal"
+          onClick={() => setQrOpen(true)}
+        >
+          ギフト札QR
+        </button>
+        <button
+          type="button"
+          className="opt-btn"
+          data-testid="save-story-png"
+          onClick={handleSaveStoryPng}
+        >
+          ストーリーズ 9:16 PNG
+        </button>
+        {onAddRelay && (
+          <button
+            type="button"
+            className="opt-btn"
+            data-testid="toggle-relay-btn"
+            onClick={() => setRelayOpen((v) => !v)}
+          >
+            {relayOpen ? 'ミニ寄せ書きを閉じる' : '👥 寄せ書きリレー'}
+          </button>
+        )}
+      </div>
+
       <p className="share-bar__status" role="status" aria-live="polite" data-testid="copy-status">
         {status || '入力ゼロでも、このまま上のボタンから即送信できます'}
       </p>
+
+      {onAddRelay &&
+        (relayOpen || readOnly || (state.relayEntries?.length ?? 0) > 0) && (
+          <Suspense fallback={null}>
+            <RelaySection
+              entries={state.relayEntries ?? []}
+              shareUrl={shareUrl}
+              onAddRelay={onAddRelay}
+            />
+          </Suspense>
+        )}
+
+      {qrOpen && (
+        <Suspense fallback={null}>
+          <QrShareModal
+            shareUrl={shareUrl}
+            toName={state.toName}
+            title={state.title}
+            onClose={() => setQrOpen(false)}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

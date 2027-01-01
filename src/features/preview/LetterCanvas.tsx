@@ -28,9 +28,16 @@ export function LetterCanvas({
     '--paper-line': style.lineSpacing === 'relaxed' ? '2.15' : '1.82',
   } as CSSProperties;
 
+  const ratioClass =
+    style.aspectRatio === '1:1'
+      ? 'letter-card--square'
+      : style.aspectRatio === '9:16'
+        ? 'letter-card--story aspect-9-16'
+        : 'letter-card--portrait';
+
   const shapeClass = [
     'letter-card', `letter-card--${style.shape}`,
-    style.aspectRatio === '1:1' ? 'letter-card--square' : 'letter-card--portrait',
+    ratioClass,
     style.writingMode === 'vertical' ? 'letter-card--vertical' : '',
     style.frameDecor !== 'none' ? `letter-card--decor-${style.frameDecor}` : '',
   ].filter(Boolean).join(' ');

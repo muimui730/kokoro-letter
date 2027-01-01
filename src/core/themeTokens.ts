@@ -2,6 +2,7 @@ export interface LetterRenderMetrics {
   canvasWidth: number;
   portraitHeight: number;
   squareHeight: number;
+  storyHeight: number;
   maxExpandedHeight: number;
   padX: number;
   padTop: number;
@@ -14,6 +15,7 @@ export const THEME_TOKENS: LetterRenderMetrics = {
   canvasWidth: 1080,
   portraitHeight: 1440,
   squareHeight: 1080,
+  storyHeight: 1920,
   maxExpandedHeight: 2400,
   padX: 96,
   padTop: 120,

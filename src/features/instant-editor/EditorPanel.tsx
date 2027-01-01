@@ -1,9 +1,20 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { getContrastRatio, isContrastReadable, suggestReadableTextColor } from '../../core/contrast';
+import { withBase } from '../../core/basePath';
 import type { EnvelopeRitual, LetterState, PaperStyle } from '../../core/letter';
+import type { CuratedSample } from '../../core/seoRoutes';
 import { applyProofreadFix, type ProofreadIssue } from '../../core/proofreadTypes';
-import { ImeAssistBar } from './ImeAssistBar';
+import { pinFavorite, type PinnedFavoriteEntry } from '../settings/draftVault';
+import { EditorChipsBar, EditorHeaderBar, EditorOverlays } from './EditorChipsBar';
 import { ProofreadBar } from './ProofreadBar';
+import {
+  deriveOccasionMode,
+  EditorAssistContext,
+  isOmimaiContext,
+  toEditorSnapshot,
+  useEditorHistory,
+  type EditorSnapshot,
+} from './useEditorHistory';
 import { useProofreader } from './useProofreader';
 import { useVisualViewportOffset } from './useVisualViewport';
 
@@ -15,14 +26,6 @@ export interface LetterPresetPatch {
   psText?: string;
   stamp?: string;
   envelopeRitual?: EnvelopeRitual;
-}
-
-interface TextSnapshot {
-  title: string;
-  body: string;
-  psText: string;
-  stamp: string;
-  envelopeRitual: EnvelopeRitual;
 }
 
 export interface EditorPanelProps {
@@ -44,10 +47,38 @@ export function EditorPanel({
   const [isComposing, setIsComposing] = useState(false);
   const [proofreadActivated, setProofreadActivated] = useState(false);
   const [mounted, setMounted] = useState(false);
-  const [prevSnap, setPrevSnap] = useState<TextSnapshot | null>(null);
+  const [vaultOpen, setVaultOpen] = useState(false);
+  const [pinNotice, setPinNotice] = useState(false);
+  const [quietMode, setQuietMode] = useState(() => isOmimaiContext(state.mood));
+  const [lowPressure, setLowPressure] = useState(false);
 
-  useEffect(() => { setMounted(true); }, []);
-  useEffect(() => { setPrevSnap(null); }, [state.templateId, state.recipient, state.mood]);
+  const history = useEditorHistory<EditorSnapshot>(15);
+  const occasionMode = deriveOccasionMode(state.mood);
+
+  useEffect(() => {
+    setMounted(true);
+    void import('../seo/hydrateSeoActions').then(({ hydrateSeoActions }) =>
+      hydrateSeoActions(withBase('/sw.js'))
+    );
+  }, []);
+  useEffect(() => {
+    const onApplySample = (e: Event) => {
+      const sample = (e as CustomEvent<CuratedSample>).detail;
+      if (!sample) return;
+      onPatch({
+        toName: sample.toName,
+        title: sample.title,
+        body: sample.body,
+        psText: sample.psText ?? '',
+      });
+    };
+    window.addEventListener('kokoro:apply-sample', onApplySample);
+    return () => window.removeEventListener('kokoro:apply-sample', onApplySample);
+  }, [onPatch]);
+  useEffect(() => {
+    history.reset();
+    if (isOmimaiContext(state.mood)) setQuietMode(true);
+  }, [state.templateId, state.recipient, state.mood, history.reset]);
 
   const keyboardOffset = useVisualViewportOffset();
   const charCount = Array.from(state.body.replace(/\s/g, '')).length;
@@ -55,11 +86,12 @@ export function EditorPanel({
 
   const { issues, analyzerReady } = useProofreader({
     text: state.body, enabled: proofreadEnabled, activated: proofreadActivated,
-    checkToneConsistency, isComposing,
+    checkToneConsistency, occasionMode, quietMode, isComposing,
   });
 
   const contrastRatio = getContrastRatio(state.style.bgColor, state.style.textColor);
   const readable = isContrastReadable(state.style.bgColor, state.style.textColor);
+
   const proofStatusText = !proofreadEnabled
     ? '校正OFF'
     : !proofreadActivated
@@ -68,16 +100,19 @@ export function EditorPanel({
         ? 'ローカル校正OK'
         : '校正準備中';
 
+  function applySnapshot(snap: EditorSnapshot): void {
+    onPatch({ title: snap.title, body: snap.body, psText: snap.psText, stamp: snap.stamp });
+    onUpdateStyle({ envelopeRitual: snap.envelopeRitual });
+  }
+
   function handleApplyIssue(issue: ProofreadIssue): void {
+    history.push(toEditorSnapshot(state));
     onPatch({ body: applyProofreadFix(state.body, issue) });
   }
 
   function handleApplyPreset(patch: LetterPresetPatch): void {
     setProofreadActivated(true);
-    setPrevSnap({
-      title: state.title, body: state.body, psText: state.psText,
-      stamp: state.stamp, envelopeRitual: state.style.envelopeRitual,
-    });
+    history.push(toEditorSnapshot(state));
     const nextPatch: Partial<LetterState> = {};
     if (patch.title !== undefined) nextPatch.title = patch.title;
     if (patch.body !== undefined) nextPatch.body = patch.body;
@@ -88,30 +123,59 @@ export function EditorPanel({
   }
 
   function handleUndo(): void {
-    if (!prevSnap) return;
-    const snap = prevSnap;
-    setPrevSnap(null);
-    onPatch({ title: snap.title, body: snap.body, psText: snap.psText, stamp: snap.stamp });
-    onUpdateStyle({ envelopeRitual: snap.envelopeRitual });
+    const prev = history.undo(toEditorSnapshot(state));
+    if (prev) applySnapshot(prev);
+  }
+
+  function handleRedo(): void {
+    const next = history.redo(toEditorSnapshot(state));
+    if (next) applySnapshot(next);
   }
 
   function handleInsertPhrase(phrase: string, position: 'start' | 'end'): void {
     setProofreadActivated(true);
+    history.push(toEditorSnapshot(state));
     onInsertPhrase(phrase, position);
+  }
+
+  function handleQuickPin(): void {
+    void pinFavorite(state).then(() => {
+      setPinNotice(true);
+      setTimeout(() => setPinNotice(false), 1800);
+    });
+  }
+
+  function handleApplyFavorite(fav: PinnedFavoriteEntry): void {
+    history.push(toEditorSnapshot(state));
+    onPatch({ title: fav.title, psText: fav.psText, stamp: fav.stamp });
+    onUpdateStyle(fav.style);
+  }
+
+  function handleRestoreDraft(draft: LetterState): void {
+    history.push(toEditorSnapshot(state));
+    onPatch({
+      toName: draft.toName, title: draft.title, body: draft.body,
+      fromName: draft.fromName, psText: draft.psText, stamp: draft.stamp,
+    });
+    onUpdateStyle(draft.style);
   }
 
   return (
     <section className="editor-panel" aria-label="手紙の文章編集と校正">
-      <div className="editor-panel__header">
-        <div className="metrics-strip">
-          <span className="metrics-badge">{charCount}文字</span>
-          <span className="metrics-badge">約{readingSeconds}秒</span>
-          <span className="metrics-badge metrics-badge--warm">{proofStatusText}</span>
-        </div>
-        <button type="button" className="text-toggle" aria-expanded={isOpen} onClick={() => setIsOpen((p) => !p)}>
-          {isOpen ? '入力欄をたたむ' : '文面を編集する'}
-        </button>
-      </div>
+      <EditorHeaderBar
+        charCount={charCount}
+        readingSeconds={readingSeconds}
+        proofStatusText={proofStatusText}
+        canUndo={history.canUndo}
+        canRedo={history.canRedo}
+        pinNotice={pinNotice}
+        isOpen={isOpen}
+        onUndo={handleUndo}
+        onRedo={handleRedo}
+        onOpenVault={() => setVaultOpen(true)}
+        onQuickPin={handleQuickPin}
+        onToggleOpen={() => setIsOpen((p) => !p)}
+      />
 
       <ProofreadBar
         readable={readable}
@@ -123,6 +187,16 @@ export function EditorPanel({
 
       {isOpen && (
         <div className="editor-fields">
+          <EditorChipsBar
+            state={state}
+            quietMode={quietMode}
+            lowPressure={lowPressure}
+            onToggleQuietMode={(next) => { setQuietMode(next); setProofreadActivated(true); }}
+            onToggleLowPressure={setLowPressure}
+            onApplyBody={(body) => handleApplyPreset({ body })}
+            onUpdateStyle={onUpdateStyle}
+          />
+
           <div className="field-row">
             <label className="field">
               <span className="field__label">宛名</span>
@@ -147,23 +221,25 @@ export function EditorPanel({
               onBlur={() => setIsFocused(false)}
               onCompositionStart={() => setIsComposing(true)}
               onCompositionEnd={(e) => { setIsComposing(false); setProofreadActivated(true); onPatch({ body: e.currentTarget.value }); }}
-              onChange={(e) => { setProofreadActivated(true); onPatch({ body: e.target.value }); }}
+              onChange={(e) => { setProofreadActivated(true); history.push(toEditorSnapshot(state)); onPatch({ body: e.target.value }); }}
               placeholder="伝えたい想いを入力..."
             />
           </label>
 
           <div className="phrase-box-slot">
             {mounted ? (
-              <Suspense fallback={<div className="phrase-box phrase-box--placeholder" />}>
-                <PhraseBox
-                  state={state}
-                  canUndo={prevSnap !== null}
-                  onInsertPhrase={handleInsertPhrase}
-                  onApplyPreset={handleApplyPreset}
-                  onUndo={handleUndo}
-                  onActivateAssist={() => setProofreadActivated(true)}
-                />
-              </Suspense>
+              <EditorAssistContext.Provider value={{ body: state.body, lowPressure, onReplaceBody: (body) => handleApplyPreset({ body }) }}>
+                <Suspense fallback={<div className="phrase-box phrase-box--placeholder" />}>
+                  <PhraseBox
+                    state={state}
+                    canUndo={history.canUndo}
+                    onInsertPhrase={handleInsertPhrase}
+                    onApplyPreset={handleApplyPreset}
+                    onUndo={handleUndo}
+                    onActivateAssist={() => setProofreadActivated(true)}
+                  />
+                </Suspense>
+              </EditorAssistContext.Provider>
             ) : (
               <div className="phrase-box phrase-box--placeholder" />
             )}
@@ -193,11 +269,18 @@ export function EditorPanel({
         </div>
       )}
 
-      <ImeAssistBar
-        visible={isFocused && (keyboardOffset > 0 || issues.length > 0)}
+      <EditorOverlays
+        mounted={mounted}
+        vaultOpen={vaultOpen}
+        state={state}
+        imeVisible={isFocused && (keyboardOffset > 0 || issues.length > 0)}
         keyboardOffset={keyboardOffset}
         charCount={charCount}
         firstIssue={issues[0]}
+        onCloseVault={() => setVaultOpen(false)}
+        onApplyBody={(body) => handleApplyPreset({ body })}
+        onRestoreDraft={handleRestoreDraft}
+        onApplyFavorite={handleApplyFavorite}
         onApplyIssue={handleApplyIssue}
         onQuickClosing={() => handleInsertPhrase('改めて、いつも本当にありがとう。', 'end')}
       />

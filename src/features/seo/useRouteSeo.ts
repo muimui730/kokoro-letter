@@ -16,12 +16,13 @@ export function useRouteSeo(
       void Promise.all([
         import('../../core/serializer'),
         import('../../generated/templates.baked.json'),
-      ]).then(([{ hydrateHashToState }, tplMod]) => {
-        const res = hydrateHashToState(window.location.hash, tplMod.default as LetterTemplate[]);
-        if (!res) return;
-        if (res.ok) onHydrateSharedState(res.state);
-        else onCorruptedUrl();
-      });
+      ]).then(([{ hydrateHashToStateAsync }, tplMod]) =>
+        hydrateHashToStateAsync(window.location.hash, tplMod.default as LetterTemplate[]).then((res) => {
+          if (!res) return;
+          if (res.ok) onHydrateSharedState(res.state);
+          else onCorruptedUrl();
+        })
+      );
     };
 
     syncFromHash();

@@ -36,3 +36,9 @@ export interface EpisodeDraftInput {
   feeling: string;
   noBurden: boolean;
 }
+
+export interface SeasonalSceneResult {
+  items: MicroSceneItem[];
+  pinnedIds: string[];
+  activeEventLabels: string[];
+}

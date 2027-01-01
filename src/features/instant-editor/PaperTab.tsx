@@ -1,5 +1,5 @@
 import { isContrastReadable, suggestReadableTextColor } from '../../core/contrast';
-import type { PaperStyle } from '../../core/letter';
+import type { AspectRatio, EnvelopeRitual, PaperStyle } from '../../core/letter';
 import {
   ENVELOPE_COLORS,
   ENVELOPE_RITUALS,
@@ -13,10 +13,35 @@ interface PaperTabProps {
   onUpdateStyle: (patch: Partial<PaperStyle>) => void;
 }
 
+const EXTRA_RITUALS: readonly { id: EnvelopeRitual; label: string; desc: string }[] = [
+  { id: 'scratch', label: 'スクラッチ箔', desc: '銀箔を削って開封する演出' },
+  { id: 'omikuji', label: 'おみくじ開封', desc: 'おみくじを引きながら開く演出' },
+];
+
+const SEAL_PRESETS = ['封', '寿', '♡'] as const;
+
+const ASPECT_OPTIONS: readonly { id: AspectRatio; testId: string; label: string }[] = [
+  { id: '3:4', testId: 'ratio-portrait', label: '縦長 3:4' },
+  { id: '1:1', testId: 'ratio-square', label: '正方形 1:1' },
+  { id: '9:16', testId: 'ratio-story', label: 'ストーリーズ 9:16' },
+];
+
 export function PaperTab({ style, onUpdateStyle }: PaperTabProps) {
+  const rituals = [
+    ...ENVELOPE_RITUALS,
+    ...EXTRA_RITUALS.filter((ex) => !ENVELOPE_RITUALS.some((r) => r.id === ex.id)),
+  ];
+
+  function handleBgChange(nextBg: string): void {
+    const nextText = isContrastReadable(nextBg, style.textColor)
+      ? style.textColor
+      : suggestReadableTextColor(nextBg);
+    onUpdateStyle({ bgColor: nextBg, textColor: nextText });
+  }
+
   return (
     <div className="sheet-group">
-      <p className="sheet-label">便箋スタイル（8種）</p>
+      <p className="sheet-label">便箋スタイル（{PAPER_SHAPES.length}種）</p>
       <div className="sheet-grid">
         {PAPER_SHAPES.map((item) => (
           <button
@@ -56,27 +81,23 @@ export function PaperTab({ style, onUpdateStyle }: PaperTabProps) {
             data-testid={`bg-swatch-${hex.slice(1)}`}
             className={style.bgColor.toUpperCase() === hex ? 'color-dot color-dot--active' : 'color-dot'}
             style={{ backgroundColor: hex }}
-            onClick={() => {
-              const nextText = isContrastReadable(hex, style.textColor)
-                ? style.textColor
-                : suggestReadableTextColor(hex);
-              onUpdateStyle({ bgColor: hex, textColor: nextText });
-            }}
+            onClick={() => handleBgChange(hex)}
           />
         ))}
         <label className="color-picker-btn">
           <span>自由色</span>
           <input
             type="color"
+            data-testid="bg-color-picker"
             value={style.bgColor}
-            onChange={(e) => onUpdateStyle({ bgColor: e.target.value })}
+            onChange={(e) => handleBgChange(e.target.value)}
           />
         </label>
       </div>
 
-      <p className="sheet-label">開封演出（4種・日本の贈りもの演出）</p>
+      <p className="sheet-label">開封演出（{rituals.length}種・日本の贈りもの演出）</p>
       <div className="sheet-grid">
-        {ENVELOPE_RITUALS.map((ritual) => (
+        {rituals.map((ritual) => (
           <button
             key={ritual.id}
             type="button"
@@ -88,6 +109,34 @@ export function PaperTab({ style, onUpdateStyle }: PaperTabProps) {
             {ritual.label}
           </button>
         ))}
+      </div>
+
+      <p className="sheet-label">封蝋・印鑑の刻印（1〜2文字）</p>
+      <div className="sheet-grid">
+        {SEAL_PRESETS.map((mark) => {
+          const active = (style.sealMark || '封') === mark;
+          return (
+            <button
+              key={mark}
+              type="button"
+              data-testid={`seal-preset-${mark}`}
+              className={active ? 'opt-btn opt-btn--active' : 'opt-btn'}
+              onClick={() => onUpdateStyle({ sealMark: mark })}
+            >
+              {mark}
+            </button>
+          );
+        })}
+        <input
+          type="text"
+          maxLength={2}
+          className="seal-mark-input"
+          data-testid="seal-mark-input"
+          aria-label="封蝋カスタム刻印（1〜2文字）"
+          placeholder="自由1-2文字"
+          value={style.sealMark ?? ''}
+          onChange={(e) => onUpdateStyle({ sealMark: e.target.value.slice(0, 2) })}
+        />
       </div>
 
       <p className="sheet-label">封筒の色（開封演出）</p>
@@ -108,15 +157,15 @@ export function PaperTab({ style, onUpdateStyle }: PaperTabProps) {
 
       <p className="sheet-label">サイズ比率</p>
       <div className="sheet-grid">
-        {(['3:4', '1:1'] as const).map((ratioVal) => (
+        {ASPECT_OPTIONS.map((opt) => (
           <button
-            key={ratioVal}
+            key={opt.id}
             type="button"
-            data-testid={`ratio-${ratioVal === '3:4' ? 'portrait' : 'square'}`}
-            className={style.aspectRatio === ratioVal ? 'opt-btn opt-btn--active' : 'opt-btn'}
-            onClick={() => onUpdateStyle({ aspectRatio: ratioVal })}
+            data-testid={opt.testId}
+            className={style.aspectRatio === opt.id ? 'opt-btn opt-btn--active' : 'opt-btn'}
+            onClick={() => onUpdateStyle({ aspectRatio: opt.id })}
           >
-            {ratioVal === '3:4' ? '縦長 3:4' : '正方形 1:1'}
+            {opt.label}
           </button>
         ))}
       </div>

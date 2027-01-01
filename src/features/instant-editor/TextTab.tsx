@@ -13,14 +13,20 @@ export function TextTab({ style, onUpdateStyle }: TextTabProps) {
 
   return (
     <div className="sheet-group">
-      <p className="sheet-label">書体（システムフォント4種）</p>
+      <p className="sheet-label">書体（ローカル手書き＋システムフォント4種）</p>
       <div className="sheet-grid">
         {FONT_FAMILIES.map((font) => (
           <button
             key={font.id}
             type="button"
+            data-testid={`font-${font.id}`}
             className={style.fontFamily === font.id ? 'opt-btn opt-btn--active' : 'opt-btn'}
-            onClick={() => onUpdateStyle({ fontFamily: font.id })}
+            onClick={() => {
+              if (font.id === 'handwriting') {
+                void import('../preview/fontLoader').then((m) => m.loadHandwritingFont());
+              }
+              onUpdateStyle({ fontFamily: font.id });
+            }}
           >
             {font.label}
           </button>

@@ -24,3 +24,5 @@ export function CorruptedUrlView({ onStartNew }: CorruptedUrlViewProps) {
     </section>
   );
 }
+
+export default CorruptedUrlView;

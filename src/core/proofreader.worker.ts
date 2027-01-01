@@ -1,8 +1,28 @@
 import * as kuromojiModule from 'kuromoji/build/kuromoji.js';
 import { proofreadText, type ProofreadOptions, type ProofreadToken } from './proofreader';
 
+interface RawKuromojiToken {
+  surface_form: string;
+  pos: string;
+  pos_detail_1?: string;
+  conjugated_form?: string;
+  basic_form?: string;
+  word_position?: number;
+}
+
 interface Tokenizer {
-  tokenize(text: string): ProofreadToken[];
+  tokenize(text: string): RawKuromojiToken[];
+}
+
+function normalizeTokens(raw: readonly RawKuromojiToken[]): ProofreadToken[] {
+  return raw.map((tok) => ({
+    surface_form: tok.surface_form,
+    pos: tok.pos,
+    pos_detail_1: tok.pos_detail_1,
+    conjugated_form: tok.conjugated_form,
+    basic_form: tok.basic_form,
+    word_position: tok.word_position,
+  }));
 }
 
 interface WorkerRequest {
@@ -79,7 +99,7 @@ function installWorkerDictXhrShim(): void {
 }
 
 function runProofread(req: WorkerRequest): void {
-  const tokens = tokenizer ? tokenizer.tokenize(req.text) : undefined;
+  const tokens = tokenizer ? normalizeTokens(tokenizer.tokenize(req.text)) : undefined;
   const issues = proofreadText(req.text, tokens, req.options);
   self.postMessage({
     id: req.id,
