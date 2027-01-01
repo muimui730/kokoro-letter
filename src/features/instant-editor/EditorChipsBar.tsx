@@ -6,6 +6,7 @@ import { suggestReadableTextColor } from '../../core/contrast';
 import type { LetterState, PaperStyle } from '../../core/letter';
 import type { ProofreadIssue } from '../../core/proofreadTypes';
 import type { PinnedFavoriteEntry } from '../settings/draftVault';
+import { ConfirmDialog } from './ConfirmDialog';
 import { DraftCompareModal } from './DraftCompareModal';
 import { ImeAssistBar } from './ImeAssistBar';
 
@@ -17,7 +18,7 @@ interface EditorChipsBarProps {
   lowPressure: boolean;
   onToggleQuietMode: (next: boolean) => void;
   onToggleLowPressure: (next: boolean) => void;
-  onApplyBody: (body: string) => void;
+  onApplyBody: (body: string, notice?: string) => void;
   onUpdateStyle: (patch: Partial<PaperStyle>) => void;
 }
 
@@ -60,7 +61,7 @@ export function EditorChipsBar({
         <button
           type="button"
           className="mini-chip"
-          onClick={() => onApplyBody(convertBodyToLowPressure(state.body))}
+          onClick={() => onApplyBody(convertBodyToLowPressure(state.body), '控えめ表現に変換しました')}
         >
           本文を控えめ表現に整える
         </button>
@@ -70,7 +71,7 @@ export function EditorChipsBar({
           type="button"
           className="mini-chip"
           data-testid="kanji-numeral-btn"
-          onClick={() => onApplyBody(convertDigitsToKanjiVertical(state.body))}
+          onClick={() => onApplyBody(convertDigitsToKanjiVertical(state.body), '漢数字へ変換しました')}
         >
           縦書き向けに漢数字へ変換
         </button>
@@ -107,7 +108,8 @@ export function EditorChipsBar({
 interface EditorHeaderBarProps {
   charCount: number;
   readingSeconds: number;
-  proofStatusText: string;
+  issueCount: number;
+  isAnalyzing: boolean;
   canUndo: boolean;
   canRedo: boolean;
   pinNotice: boolean;
@@ -122,7 +124,8 @@ interface EditorHeaderBarProps {
 export function EditorHeaderBar({
   charCount,
   readingSeconds,
-  proofStatusText,
+  issueCount,
+  isAnalyzing,
   canUndo,
   canRedo,
   pinNotice,
@@ -138,7 +141,19 @@ export function EditorHeaderBar({
       <div className="metrics-strip">
         <span className="metrics-badge">{charCount}文字</span>
         <span className="metrics-badge">約{readingSeconds}秒</span>
-        <span className="metrics-badge metrics-badge--warm">{proofStatusText}</span>
+        {isAnalyzing ? (
+          <span className="metrics-badge metrics-badge--busy" aria-busy="true" data-testid="proofread-status-badge">
+            ローカル辞書で校正中…
+          </span>
+        ) : issueCount > 0 ? (
+          <span className="metrics-badge metrics-badge--warn" data-testid="proofread-status-badge">
+            確認ポイント {issueCount}件
+          </span>
+        ) : (
+          <span className="metrics-badge metrics-badge--ok" data-testid="proofread-status-badge">
+            ローカル校正OK
+          </span>
+        )}
       </div>
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 4 }}>
         <button type="button" className="mini-pill" data-testid="undo-btn" disabled={!canUndo} onClick={onUndo}>
@@ -161,16 +176,44 @@ export function EditorHeaderBar({
   );
 }
 
+interface RefineFeedbackBarProps {
+  message: string;
+  canUndo: boolean;
+  onUndo: () => void;
+  onDismiss: () => void;
+}
+
+export function RefineFeedbackBar({ message, canUndo, onUndo, onDismiss }: RefineFeedbackBarProps) {
+  return (
+    <div className="refine-feedback-bar" data-testid="refine-feedback-bar" role="status" aria-live="polite">
+      <span className="refine-feedback-bar__text">{message}</span>
+      <div className="refine-feedback-bar__actions">
+        {canUndo && (
+          <button type="button" className="mini-pill" data-testid="feedback-undo-btn" onClick={onUndo}>
+            元に戻す
+          </button>
+        )}
+        <button type="button" className="mini-pill" onClick={onDismiss}>
+          閉じる
+        </button>
+      </div>
+    </div>
+  );
+}
+
 interface EditorOverlaysProps {
   mounted: boolean;
   vaultOpen: boolean;
+  resetConfirmOpen: boolean;
   state: LetterState;
   imeVisible: boolean;
   keyboardOffset: number;
   charCount: number;
   firstIssue: ProofreadIssue | undefined;
   onCloseVault: () => void;
-  onApplyBody: (body: string) => void;
+  onConfirmReset: () => void;
+  onCancelReset: () => void;
+  onApplyBody: (body: string, notice?: string) => void;
   onRestoreDraft: (draft: LetterState) => void;
   onApplyFavorite: (fav: PinnedFavoriteEntry) => void;
   onApplyIssue: (issue: ProofreadIssue) => void;
@@ -180,12 +223,15 @@ interface EditorOverlaysProps {
 export function EditorOverlays({
   mounted,
   vaultOpen,
+  resetConfirmOpen,
   state,
   imeVisible,
   keyboardOffset,
   charCount,
   firstIssue,
   onCloseVault,
+  onConfirmReset,
+  onCancelReset,
   onApplyBody,
   onRestoreDraft,
   onApplyFavorite,
@@ -198,9 +244,18 @@ export function EditorOverlays({
         open={vaultOpen}
         state={state}
         onClose={onCloseVault}
-        onApplyBody={onApplyBody}
+        onApplyBody={(body) => onApplyBody(body, '比較した文面を反映しました')}
         onRestoreDraft={onRestoreDraft}
         onApplyFavorite={onApplyFavorite}
+      />
+      <ConfirmDialog
+        open={resetConfirmOpen}
+        title="下書きをリセットしますか？"
+        description="いま編集中の本文・デザインは初期状態に戻ります。元に戻せないため、必要なら先に保存してください。"
+        confirmLabel="リセットする"
+        cancelLabel="編集を続ける"
+        onConfirm={onConfirmReset}
+        onCancel={onCancelReset}
       />
       <ImeAssistBar
         visible={imeVisible}

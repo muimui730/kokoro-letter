@@ -155,3 +155,35 @@ dialog:modal::backdrop {
   font-weight: 700;
   color: var(--accent);
 }
+
+dialog.confirm-dialog,
+dialog.draft-vault-dialog {
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 0;
+  background: #fffdf9;
+  color: var(--ink);
+  box-shadow: 0 18px 40px rgba(39, 34, 31, 0.2);
+}
+dialog.confirm-dialog:modal {
+  margin: auto; width: min(92vw, 420px); max-width: min(92vw, 420px);
+  padding: 20px; overscroll-behavior: contain;
+}
+dialog.draft-vault-dialog:modal {
+  margin: auto; width: min(94vw, 680px); max-width: min(94vw, 680px);
+  max-height: 86vh; padding: 18px; overscroll-behavior: contain;
+}
+dialog.confirm-dialog:modal::backdrop,
+dialog.draft-vault-dialog:modal::backdrop {
+  background: rgba(36, 28, 22, 0.42); overflow: hidden; overscroll-behavior: contain;
+}
+.confirm-dialog__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+.confirm-dialog__btn--cancel,
+.confirm-dialog__btn--accept {
+  border-radius: 10px; min-height: 40px; padding: 8px 16px; font-size: 13px; font-weight: 700; cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease, opacity 0.14s ease;
+}
+.confirm-dialog__btn--cancel { border: 1px solid var(--border); background: #faf7f3; color: var(--ink); }
+.confirm-dialog__btn--cancel:hover { background: #f2ebe3; border-color: #d5c6b8; }
+.confirm-dialog__btn--accept { border: none; background: var(--accent); color: #ffffff; }
+.confirm-dialog__btn--accept:hover { opacity: 0.92; }

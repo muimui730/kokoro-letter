@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { LetterState } from '../../core/letter';
 import { convertCasualToPolitePreview } from '../../core/proofreaderMorph';
 import { convertBodyPoliteness, convertBodyToLowPressure } from '../../core/suggestPoliteness';
@@ -33,6 +33,11 @@ function formatTime(ts: number): string {
   return `${mm}/${dd} ${hh}:${min}`;
 }
 
+function isOutsideRect(e: React.PointerEvent<HTMLDialogElement>, el: HTMLDialogElement): boolean {
+  const r = el.getBoundingClientRect();
+  return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+}
+
 export function DraftCompareModal({
   open,
   state,
@@ -41,20 +46,26 @@ export function DraftCompareModal({
   onRestoreDraft,
   onApplyFavorite,
 }: DraftCompareModalProps) {
+  const dialogRef = useRef<HTMLDialogElement | null>(null);
+  const pressedOutsideRef = useRef(false);
+  const titleId = useId();
   const [tab, setTab] = useState<ModalTab>('compare');
   const [drafts, setDrafts] = useState<SavedDraftEntry[]>([]);
   const [pins, setPins] = useState<PinnedFavoriteEntry[]>([]);
 
   useEffect(() => {
     if (!open) return;
+    const el = dialogRef.current;
+    if (el && !el.open) {
+      el.returnValue = '';
+      el.showModal();
+    }
     void listSavedDrafts().then(setDrafts);
     void listPinnedFavorites().then(setPins);
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+    return () => {
+      if (el?.open) el.close();
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
 
@@ -62,41 +73,26 @@ export function DraftCompareModal({
   const quietBody = convertBodyToLowPressure(state.body);
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="A/B比較・下書きVault・マイ定番"
+    <dialog
+      ref={dialogRef}
+      className="draft-vault-dialog"
       data-testid="draft-vault-modal"
-      style={{
-        position: 'fixed',
-        inset: 0,
-        zIndex: 60,
-        background: 'rgba(28, 22, 18, 0.48)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: 16,
+      aria-labelledby={titleId}
+      onCancel={(e) => { e.preventDefault(); onClose(); }}
+      onPointerDown={(e) => { pressedOutsideRef.current = dialogRef.current ? isOutsideRect(e, dialogRef.current) : false; }}
+      onPointerUp={(e) => {
+        if (pressedOutsideRef.current && dialogRef.current && isOutsideRect(e, dialogRef.current)) onClose();
       }}
-      onClick={onClose}
     >
       <div
         style={{
-          width: '100%',
-          maxWidth: 560,
-          maxHeight: '84vh',
-          overflowY: 'auto',
-          background: '#fffdf9',
-          borderRadius: 16,
-          border: '1px solid var(--border, #e5ddd5)',
-          padding: 16,
-          display: 'flex',
-          flexDirection: 'column',
-          gap: 12,
+          width: '100%', maxWidth: 560, maxHeight: '84vh', overflowY: 'auto',
+          background: '#fffdf9', borderRadius: 16, border: '1px solid var(--border, #e5ddd5)',
+          padding: 16, display: 'flex', flexDirection: 'column', gap: 12,
         }}
-        onClick={(e) => e.stopPropagation()}
       >
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-          <strong style={{ fontSize: 15 }}>下書き比較 &amp; 保管庫</strong>
+          <strong id={titleId} style={{ fontSize: 15 }}>下書き比較 &amp; 保管庫</strong>
           <button type="button" className="mini-pill" onClick={onClose}>
             閉じる
           </button>
@@ -278,6 +274,6 @@ export function DraftCompareModal({
           </div>
         )}
       </div>
-    </div>
+    </dialog>
   );
 }

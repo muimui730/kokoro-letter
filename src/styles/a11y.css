@@ -33,6 +33,12 @@
   outline-offset: 2px;
 }
 
+/* WCAG 2.2 2.4.11 Focus Not Obscured */
+button, a, input, textarea, select, summary, [tabindex] {
+  scroll-margin-top: 24px;
+  scroll-margin-bottom: 96px;
+}
+
 #main-content:focus {
   outline: none;
 }
@@ -67,6 +73,25 @@
     color: CanvasText;
     border: 1px solid ButtonText;
     box-shadow: none;
+  }
+
+  .confirm-dialog,
+  .draft-vault-dialog,
+  .refine-feedback-bar {
+    background: Canvas;
+    color: CanvasText;
+    border: 2px solid ButtonText;
+    outline: 1px solid CanvasText;
+    box-shadow: none;
+  }
+
+  .confirm-dialog__btn--accept,
+  .confirm-dialog__btn--cancel,
+  .refine-feedback-bar__undo,
+  .refine-feedback-bar__close {
+    background: ButtonFace;
+    color: ButtonText;
+    border: 1px solid ButtonText;
   }
 
   .pill,

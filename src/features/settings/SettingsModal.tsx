@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { withBase } from '../../core/basePath';
 import type { LetterState } from '../../core/letterTypes';
+import { ConfirmDialog } from '../instant-editor/ConfirmDialog';
 import { exportDraftJson, parseImportedDraftJson } from './draftPortability';
 import type { AppSettings } from './draftStorage';
 
@@ -43,10 +44,12 @@ export function SettingsModal({
   const importInputId = useId();
   const [darkMode, setDarkMode] = useState<boolean>(readInitialDarkMode);
   const [importStatus, setImportStatus] = useState<string>('');
+  const [confirmClearOpen, setConfirmClearOpen] = useState(false);
 
   useEffect(() => {
     const el = dialogRef.current;
     if (el && !el.open) {
+      el.returnValue = '';
       el.showModal();
     }
   }, []);
@@ -99,6 +102,7 @@ export function SettingsModal({
   }
 
   return (
+    <>
     <dialog
       ref={dialogRef}
       className="settings-modal-dialog"
@@ -215,10 +219,7 @@ export function SettingsModal({
           <button
             type="button"
             className="btn-danger-outline"
-            onClick={() => {
-              onClearDraft();
-              onClose();
-            }}
+            onClick={() => setConfirmClearOpen(true)}
           >
             保存された下書きを削除してリセット
           </button>
@@ -235,6 +236,20 @@ export function SettingsModal({
         </div>
       </div>
     </dialog>
+    <ConfirmDialog
+      open={confirmClearOpen}
+      title="保存された下書きを削除しますか？"
+      description="端末内に自動保存されている下書きデータが削除されます。この操作は元に戻せません。"
+      confirmLabel="削除してリセット"
+      cancelLabel="キャンセル"
+      onCancel={() => setConfirmClearOpen(false)}
+      onConfirm={() => {
+        setConfirmClearOpen(false);
+        onClearDraft();
+        onClose();
+      }}
+    />
+    </>
   );
 }
 

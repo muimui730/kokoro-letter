@@ -20,8 +20,9 @@ import type { LetterPresetPatch } from './EditorPanel';
 interface PhraseBoxProps {
   state: LetterState;
   canUndo: boolean;
+  issueCount?: number;
   onInsertPhrase: (phrase: string, position: 'start' | 'end') => void;
-  onApplyPreset: (patch: LetterPresetPatch) => void;
+  onApplyPreset: (patch: LetterPresetPatch, notice?: string) => void;
   onActivateAssist?: () => void;
   onUndo: () => void;
 }
@@ -31,6 +32,7 @@ type PhraseTab = 'phrases' | 'scenes' | 'builder' | 'titles' | 'ps';
 export function PhraseBox({
   state,
   canUndo,
+  issueCount = 0,
   onInsertPhrase,
   onApplyPreset,
   onActivateAssist,
@@ -53,19 +55,22 @@ export function PhraseBox({
 
   function handleApplyScene(scene: MicroSceneItem): void {
     onActivateAssist?.();
-    onApplyPreset({
-      title: scene.title,
-      body: scene.body,
-      psText: scene.psText,
-      stamp: scene.stamp,
-      envelopeRitual: scene.ritual,
-    });
+    onApplyPreset(
+      {
+        title: scene.title,
+        body: scene.body,
+        psText: scene.psText,
+        stamp: scene.stamp,
+        envelopeRitual: scene.ritual,
+      },
+      'シーンの文面を反映しました'
+    );
   }
 
   function handleConvertTone(): void {
     onActivateAssist?.();
     const converted = convertBodyPoliteness(state.body, tier);
-    if (converted !== state.body) onApplyPreset({ body: converted });
+    if (converted !== state.body) onApplyPreset({ body: converted }, '敬語・文体トーンを変換しました');
   }
 
   return (
@@ -113,8 +118,12 @@ export function PhraseBox({
       <ContextTipBar
         tip={tip}
         status={status}
+        issueCount={issueCount}
         onApply={() =>
-          onApplyPreset({ body: appendPhraseToBody(state.body, tip.phrase, tip.position) })
+          onApplyPreset(
+            { body: appendPhraseToBody(state.body, tip.phrase, tip.position) },
+            'ことばアシストの提案を反映しました'
+          )
         }
       />
 
@@ -156,7 +165,10 @@ export function PhraseBox({
           tier={tier}
           onInsertParagraph={(paragraph) => {
             onActivateAssist?.();
-            onApplyPreset({ body: appendPhraseToBody(state.body, paragraph, 'end') });
+            onApplyPreset(
+              { body: appendPhraseToBody(state.body, paragraph, 'end') },
+              '3つの質問から文面を追加しました'
+            );
           }}
         />
       )}
@@ -169,7 +181,7 @@ export function PhraseBox({
               className="phrase-chip"
               onClick={() => {
                 onActivateAssist?.();
-                onApplyPreset({ title });
+                onApplyPreset({ title }, 'タイトルを設定しました');
               }}
             >
               タイトルに設定: {title}
@@ -186,7 +198,7 @@ export function PhraseBox({
               className="phrase-chip"
               onClick={() => {
                 onActivateAssist?.();
-                onApplyPreset({ psText: ps });
+                onApplyPreset({ psText: ps }, '追伸を設定しました');
               }}
             >
               追伸に設定: {ps}

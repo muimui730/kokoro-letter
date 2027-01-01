@@ -80,11 +80,11 @@
 }
 
 .share-bar { margin-top: 14px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; box-shadow: 0 4px 16px rgba(42, 30, 20, 0.04); }
-.share-bar--placeholder { min-height: 204px; }
+.share-bar--placeholder { min-height: 216px; }
 .share-bar__buttons { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 @media (max-width: 480px) {
   .share-bar__buttons { grid-template-columns: 1fr; }
-  .share-bar--placeholder { min-height: 340px; }
+  .share-bar--placeholder { min-height: 360px; }
   .letter-card__actions--placeholder { min-height: 88px; }
 }
 .btn-share {

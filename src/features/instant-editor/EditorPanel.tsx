@@ -6,15 +6,11 @@ import type { EnvelopeRitual, LetterState, PaperStyle } from '../../core/letter'
 import type { CuratedSample } from '../../core/seoRoutes';
 import { applyProofreadFix, type ProofreadIssue } from '../../core/proofreadTypes';
 import { pinFavorite, type PinnedFavoriteEntry } from '../settings/draftVault';
-import { EditorChipsBar, EditorHeaderBar, EditorOverlays } from './EditorChipsBar';
+import { EditorChipsBar, EditorHeaderBar, EditorOverlays, RefineFeedbackBar } from './EditorChipsBar';
 import { ProofreadBar } from './ProofreadBar';
 import {
-  deriveOccasionMode,
-  EditorAssistContext,
-  isOmimaiContext,
-  toEditorSnapshot,
-  useEditorHistory,
-  type EditorSnapshot,
+  deriveOccasionMode, EditorAssistContext, isOmimaiContext,
+  toEditorSnapshot, useEditorHistory, type EditorSnapshot,
 } from './useEditorHistory';
 import { useProofreader } from './useProofreader';
 import { useVisualViewportOffset } from './useVisualViewport';
@@ -49,6 +45,8 @@ export function EditorPanel({
   const [proofreadActivated, setProofreadActivated] = useState(false);
   const [mounted, setMounted] = useState(false);
   const [vaultOpen, setVaultOpen] = useState(false);
+  const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
+  const [feedbackBanner, setFeedbackBanner] = useState<string | null>(null);
   const [pinNotice, setPinNotice] = useState(false);
   const [quietMode, setQuietMode] = useState(() => isOmimaiContext(state.mood));
   const [lowPressure, setLowPressure] = useState(false);
@@ -66,12 +64,8 @@ export function EditorPanel({
     const onApplySample = (e: Event) => {
       const sample = (e as CustomEvent<CuratedSample>).detail;
       if (!sample) return;
-      onPatch({
-        toName: sample.toName,
-        title: sample.title,
-        body: sample.body,
-        psText: sample.psText ?? '',
-      });
+      onPatch({ toName: sample.toName, title: sample.title, body: sample.body, psText: sample.psText ?? '' });
+      setFeedbackBanner('サンプル文面を反映しました');
     };
     window.addEventListener('kokoro:apply-sample', onApplySample);
     return () => window.removeEventListener('kokoro:apply-sample', onApplySample);
@@ -92,26 +86,19 @@ export function EditorPanel({
 
   const contrastRatio = getContrastRatio(state.style.bgColor, state.style.textColor);
   const readable = isContrastReadable(state.style.bgColor, state.style.textColor);
-
-  const proofStatusText = !proofreadEnabled
-    ? '校正OFF'
-    : !proofreadActivated
-      ? '入力時に校正開始'
-      : analyzerReady
-        ? 'ローカル校正OK'
-        : '校正準備中';
+  const isAnalyzing =
+    proofreadEnabled && proofreadActivated && typeof Worker !== 'undefined' && !analyzerReady;
 
   function applySnapshot(snap: EditorSnapshot): void {
     onPatch({ title: snap.title, body: snap.body, psText: snap.psText, stamp: snap.stamp });
     onUpdateStyle({ envelopeRitual: snap.envelopeRitual });
   }
-
   function handleApplyIssue(issue: ProofreadIssue): void {
     history.push(toEditorSnapshot(state));
     onPatch({ body: applyProofreadFix(state.body, issue) });
+    setFeedbackBanner('校正候補を反映しました');
   }
-
-  function handleApplyPreset(patch: LetterPresetPatch): void {
+  function handleApplyPreset(patch: LetterPresetPatch, notice = '文面を変換しました'): void {
     setProofreadActivated(true);
     history.push(toEditorSnapshot(state));
     const nextPatch: Partial<LetterState> = {};
@@ -121,37 +108,35 @@ export function EditorPanel({
     if (patch.stamp !== undefined) nextPatch.stamp = patch.stamp;
     if (Object.keys(nextPatch).length > 0) onPatch(nextPatch);
     if (patch.envelopeRitual) onUpdateStyle({ envelopeRitual: patch.envelopeRitual });
+    setFeedbackBanner(notice);
   }
-
   function handleUndo(): void {
     const prev = history.undo(toEditorSnapshot(state));
     if (prev) applySnapshot(prev);
+    setFeedbackBanner(null);
   }
-
   function handleRedo(): void {
     const next = history.redo(toEditorSnapshot(state));
     if (next) applySnapshot(next);
   }
-
   function handleInsertPhrase(phrase: string, position: 'start' | 'end'): void {
     setProofreadActivated(true);
     history.push(toEditorSnapshot(state));
     onInsertPhrase(phrase, position);
+    setFeedbackBanner('フレーズを挿入しました');
   }
-
   function handleQuickPin(): void {
     void pinFavorite(state).then(() => {
       setPinNotice(true);
       setTimeout(() => setPinNotice(false), 1800);
     });
   }
-
   function handleApplyFavorite(fav: PinnedFavoriteEntry): void {
     history.push(toEditorSnapshot(state));
     onPatch({ title: fav.title, psText: fav.psText, stamp: fav.stamp });
     onUpdateStyle(fav.style);
+    setFeedbackBanner('マイ定番を反映しました');
   }
-
   function handleRestoreDraft(draft: LetterState): void {
     history.push(toEditorSnapshot(state));
     onPatch({
@@ -159,29 +144,27 @@ export function EditorPanel({
       fromName: draft.fromName, psText: draft.psText, stamp: draft.stamp,
     });
     onUpdateStyle(draft.style);
+    setFeedbackBanner('下書きを復元しました');
+  }
+  function handleConfirmReset(): void {
+    setResetConfirmOpen(false);
+    setFeedbackBanner(null);
+    onResetDraft();
   }
 
   return (
     <section className="editor-panel" aria-label="手紙の文章編集と校正">
       <EditorHeaderBar
-        charCount={charCount}
-        readingSeconds={readingSeconds}
-        proofStatusText={proofStatusText}
-        canUndo={history.canUndo}
-        canRedo={history.canRedo}
-        pinNotice={pinNotice}
-        isOpen={isOpen}
-        onUndo={handleUndo}
-        onRedo={handleRedo}
-        onOpenVault={() => setVaultOpen(true)}
-        onQuickPin={handleQuickPin}
+        charCount={charCount} readingSeconds={readingSeconds}
+        issueCount={issues.length} isAnalyzing={isAnalyzing}
+        canUndo={history.canUndo} canRedo={history.canRedo}
+        pinNotice={pinNotice} isOpen={isOpen}
+        onUndo={handleUndo} onRedo={handleRedo}
+        onOpenVault={() => setVaultOpen(true)} onQuickPin={handleQuickPin}
         onToggleOpen={() => setIsOpen((p) => !p)}
       />
-
       <ProofreadBar
-        readable={readable}
-        contrastRatio={contrastRatio}
-        issues={issues}
+        readable={readable} contrastRatio={contrastRatio} issues={issues}
         onFixContrast={() => onUpdateStyle({ textColor: suggestReadableTextColor(state.style.bgColor) })}
         onApplyIssue={handleApplyIssue}
       />
@@ -194,7 +177,7 @@ export function EditorPanel({
             lowPressure={lowPressure}
             onToggleQuietMode={(next) => { setQuietMode(next); setProofreadActivated(true); }}
             onToggleLowPressure={setLowPressure}
-            onApplyBody={(body) => handleApplyPreset({ body })}
+            onApplyBody={(body, notice) => handleApplyPreset({ body }, notice)}
             onUpdateStyle={onUpdateStyle}
           />
 
@@ -226,6 +209,19 @@ export function EditorPanel({
               placeholder="伝えたい想いを入力..."
             />
           </label>
+          {charCount === 0 && (
+            <p className="empty-body-hint" data-testid="empty-body-hint" role="status">
+              本文がまだ空です。そのまま思いを書いても、下のことばアシストから1タップで選んでも大丈夫です。
+            </p>
+          )}
+          {feedbackBanner && (
+            <RefineFeedbackBar
+              message={feedbackBanner}
+              canUndo={history.canUndo}
+              onUndo={handleUndo}
+              onDismiss={() => setFeedbackBanner(null)}
+            />
+          )}
 
           <div className="phrase-box-slot">
             {mounted ? (
@@ -234,6 +230,7 @@ export function EditorPanel({
                   <PhraseBox
                     state={state}
                     canUndo={history.canUndo}
+                    issueCount={issues.length}
                     onInsertPhrase={handleInsertPhrase}
                     onApplyPreset={handleApplyPreset}
                     onUndo={handleUndo}
@@ -265,23 +262,21 @@ export function EditorPanel({
             <p className="itp-note">
               下書きは端末内(IndexedDB)に自動保存されます。Safari(ITP)環境では7日間未訪問で自動削除される場合があります。
             </p>
-            <button type="button" className="btn-reset-draft" onClick={onResetDraft}>下書きリセット</button>
+            <button type="button" className="btn-reset-draft" data-testid="btn-reset-draft" onClick={() => setResetConfirmOpen(true)}>
+              下書きリセット
+            </button>
           </div>
         </div>
       )}
 
       <EditorOverlays
-        mounted={mounted}
-        vaultOpen={vaultOpen}
-        state={state}
-        imeVisible={isFocused && (keyboardOffset > 0 || issues.length > 0)}
-        keyboardOffset={keyboardOffset}
-        charCount={charCount}
-        firstIssue={issues[0]}
-        onCloseVault={() => setVaultOpen(false)}
-        onApplyBody={(body) => handleApplyPreset({ body })}
-        onRestoreDraft={handleRestoreDraft}
-        onApplyFavorite={handleApplyFavorite}
+        mounted={mounted} vaultOpen={vaultOpen} resetConfirmOpen={resetConfirmOpen}
+        state={state} imeVisible={isFocused && (keyboardOffset > 0 || issues.length > 0)}
+        keyboardOffset={keyboardOffset} charCount={charCount} firstIssue={issues[0]}
+        onCloseVault={() => setVaultOpen(false)} onConfirmReset={handleConfirmReset}
+        onCancelReset={() => setResetConfirmOpen(false)}
+        onApplyBody={(body, notice) => handleApplyPreset({ body }, notice)}
+        onRestoreDraft={handleRestoreDraft} onApplyFavorite={handleApplyFavorite}
         onApplyIssue={handleApplyIssue}
         onQuickClosing={() => handleInsertPhrase('改めて、いつも本当にありがとう。', 'end')}
       />

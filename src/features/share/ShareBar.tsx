@@ -122,7 +122,10 @@ export function ShareBar({ state, routePath, readOnly = false, onAddRelay }: Sha
             ))}
           </select>
         </label>
-        <label style={{ display: 'inline-flex', alignItems: 'center', gap: 4, cursor: 'pointer' }}>
+        <label
+          className="share-option-toggle"
+          style={{ display: 'inline-flex', alignItems: 'center', gap: 4, cursor: 'pointer' }}
+        >
           <input
             type="checkbox"
             checked={includeHashtag}
@@ -132,6 +135,12 @@ export function ShareBar({ state, routePath, readOnly = false, onAddRelay }: Sha
           <span>#こころレター</span>
         </label>
       </div>
+
+      {state.body.trim().length === 0 && (
+        <p className="empty-body-hint" role="status">
+          本文が空のままです。ひとこと入力するか、上のおまかせ文例をタップするとすぐ送れます
+        </p>
+      )}
 
       <div className="share-bar__buttons">
         <a
@@ -163,33 +172,36 @@ export function ShareBar({ state, routePath, readOnly = false, onAddRelay }: Sha
         </button>
       </div>
 
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
-        <button
-          type="button"
-          className="opt-btn"
-          data-testid="open-qr-modal"
-          onClick={() => setQrOpen(true)}
-        >
-          ギフト札QR
-        </button>
-        <button
-          type="button"
-          className="opt-btn"
-          data-testid="save-story-png"
-          onClick={handleSaveStoryPng}
-        >
-          ストーリーズ 9:16 PNG
-        </button>
-        {onAddRelay && (
+      <div className="share-bar__more">
+        <span className="share-bar__more-label">もっと活用する</span>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
           <button
             type="button"
             className="opt-btn"
-            data-testid="toggle-relay-btn"
-            onClick={() => setRelayOpen((v) => !v)}
+            data-testid="open-qr-modal"
+            onClick={() => setQrOpen(true)}
           >
-            {relayOpen ? 'ミニ寄せ書きを閉じる' : '👥 寄せ書きリレー'}
+            ギフト札QR
           </button>
-        )}
+          <button
+            type="button"
+            className="opt-btn"
+            data-testid="save-story-png"
+            onClick={handleSaveStoryPng}
+          >
+            ストーリーズ 9:16 PNG
+          </button>
+          {onAddRelay && (
+            <button
+              type="button"
+              className="opt-btn"
+              data-testid="toggle-relay-btn"
+              onClick={() => setRelayOpen((v) => !v)}
+            >
+              {relayOpen ? 'ミニ寄せ書きを閉じる' : '👥 寄せ書きリレー'}
+            </button>
+          )}
+        </div>
       </div>
 
       <p className="share-bar__status" role="status" aria-live="polite" data-testid="copy-status">
