@@ -31,10 +31,12 @@ test.describe('LINE手紙 Zero-Friction MVP & SEO Smoke Suite', () => {
     await expect(page.getByTestId('recipient-partner')).toHaveAttribute('aria-selected', 'true');
     const lineHref = await page.getByTestId('share-line').getAttribute('href');
     const xHref = await page.getByTestId('share-x').getAttribute('href');
-    expect(lineHref).toMatch(/^https:\/\/line\.me\/R\/share\?text=/);
+    expect(lineHref).toMatch(/^https:\/\/social-plugins\.line\.me\/lineit\/share\?url=/);
     expect(xHref).toMatch(/^https:\/\/twitter\.com\/intent\/tweet\?/);
 
     const initialShareUrl = await page.getByTestId('copy-url').getAttribute('data-share-url');
+    expect(initialShareUrl).toContain('#t=partner-thanks');
+    expect(initialShareUrl!.length).toBeLessThan(90);
 
     await page.getByTestId('recipient-friend').click();
     await expect(page.getByTestId('recipient-friend')).toHaveAttribute('aria-selected', 'true');
@@ -44,7 +46,8 @@ test.describe('LINE手紙 Zero-Friction MVP & SEO Smoke Suite', () => {
     const copyBtn = page.getByTestId('copy-url');
     await expect.poll(async () => copyBtn.getAttribute('data-share-url')).not.toBe(initialShareUrl);
     const shareUrl = await copyBtn.getAttribute('data-share-url');
-    expect(shareUrl).toContain('#d=');
+    expect(shareUrl).toContain('#t=friend-');
+    expect(shareUrl!.length).toBeLessThan(90);
     await copyBtn.click();
     await expect(page.getByTestId('copy-status')).toContainText('コピー');
 

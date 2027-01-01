@@ -10,9 +10,11 @@ import {
   isThemeId,
   normalizeRecipientId,
   type LetterState,
+  type LetterTemplate,
   type StampInstance,
   type ThemeId,
 } from './letter';
+import { applyTemplateDelta, buildTemplateDelta } from './serializerDelta';
 import { isStampId } from './stamps';
 
 const lz: typeof lzModule =
@@ -50,8 +52,23 @@ export function fnv1a32Hex(input: string): string {
   return (hash >>> 0).toString(16).padStart(8, '0');
 }
 
-export function serializeLetterState(state: LetterState): string {
+export function serializeLetterState(
+  state: LetterState,
+  templates?: readonly LetterTemplate[]
+): string {
   const safe = clampLetterState(state);
+  const baseTpl = templates?.find((item) => item.id === safe.templateId);
+  if (baseTpl) {
+    const diff = buildTemplateDelta(safe, baseTpl);
+    if (diff === null) {
+      return `t:${baseTpl.id}`;
+    }
+    const deltaCompressed = lz.compressToEncodedURIComponent(
+      JSON.stringify([3, baseTpl.id, diff])
+    );
+    return `${deltaCompressed}.${fnv1a32Hex(deltaCompressed)}`;
+  }
+
   const compact: CompactPayload = {
     v: 2,
     tid: safe.templateId,
@@ -89,6 +106,17 @@ export function serializeLetterState(state: LetterState): string {
   return `${compressed}.${fnv1a32Hex(compressed)}`;
 }
 
+export function resolveTemplateToken(
+  templateId: string,
+  templates: readonly LetterTemplate[]
+): DeserializeResult {
+  const found = templates.find((item) => item.id === templateId);
+  if (!found) {
+    return { ok: false, reason: 'unknown_template' };
+  }
+  return { ok: true, state: createStateFromTemplate(found) };
+}
+
 function parseStamps(raw: unknown): StampInstance[] {
   if (!Array.isArray(raw)) return [];
   const list: StampInstance[] = [];
@@ -109,7 +137,10 @@ function parseStamps(raw: unknown): StampInstance[] {
   return list;
 }
 
-export function deserializeLetterState(payload: string): DeserializeResult {
+export function deserializeLetterState(
+  payload: string,
+  templates?: readonly LetterTemplate[]
+): DeserializeResult {
   if (!payload || payload.length > 12000) return { ok: false, reason: 'empty_or_too_long' };
   const dotIdx = payload.lastIndexOf('.');
   if (dotIdx <= 0 || dotIdx === payload.length - 1) return { ok: false, reason: 'missing_checksum' };
@@ -121,7 +152,24 @@ export function deserializeLetterState(payload: string): DeserializeResult {
   try {
     const raw = lz.decompressFromEncodedURIComponent(compressed);
     if (!raw) return { ok: false, reason: 'decompress_failed' };
-    const data = JSON.parse(raw) as Partial<CompactPayload>;
+    const parsed: unknown = JSON.parse(raw);
+
+    if (
+      Array.isArray(parsed) &&
+      parsed[0] === 3 &&
+      typeof parsed[1] === 'string' &&
+      typeof parsed[2] === 'object' &&
+      parsed[2] !== null
+    ) {
+      const baseTpl = templates?.find((item) => item.id === parsed[1]);
+      if (!baseTpl) return { ok: false, reason: 'unknown_template' };
+      const restoredDelta = applyTemplateDelta(baseTpl, parsed[2] as Record<string, unknown>);
+      return restoredDelta
+        ? { ok: true, state: restoredDelta }
+        : { ok: false, reason: 'invalid_enum' };
+    }
+
+    const data = parsed as Partial<CompactPayload>;
     if (!data || data.v !== 2 || !Array.isArray(data.sty) || data.sty.length < 7) {
       return { ok: false, reason: 'invalid_shape' };
     }

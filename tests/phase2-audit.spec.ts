@@ -2,15 +2,21 @@ import fs from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 
 test.describe('Phase 2 Comprehensive Quality & Feature Audit', () => {
-  test('1. zero-typing instant LINE/X share links within 2 clicks', async ({ page }) => {
+  test('1. zero-typing instant LINE/X share links within 2 clicks (short #t= URL)', async ({ page }) => {
     await page.goto('/');
     await page.getByTestId('mood-cheer').click();
+    await expect
+      .poll(async () => page.getByTestId('copy-url').getAttribute('data-share-url'))
+      .toContain('#t=partner-cheer');
+    const shareUrl = await page.getByTestId('copy-url').getAttribute('data-share-url');
+    expect(shareUrl!.length).toBeLessThan(90);
+
     const lineHref = await page.getByTestId('share-line').getAttribute('href');
     const xHref = await page.getByTestId('share-x').getAttribute('href');
-    expect(lineHref).toContain('https://line.me/R/share?text=');
-    expect(decodeURIComponent(lineHref ?? '')).toContain('#d=');
+    expect(lineHref).toContain('https://social-plugins.line.me/lineit/share?url=');
+    expect(decodeURIComponent(lineHref ?? '')).toContain('#t=partner-cheer');
     expect(xHref).toContain('https://twitter.com/intent/tweet?');
-    expect(decodeURIComponent(xHref ?? '')).toContain('#d=');
+    expect(decodeURIComponent(xHref ?? '')).toContain('#t=partner-cheer');
   });
 
   test('2. proofreader detects typo and fixes text on click', async ({ page }) => {
@@ -41,6 +47,7 @@ test.describe('Phase 2 Comprehensive Quality & Feature Audit', () => {
       .poll(async () => page.getByTestId('copy-url').getAttribute('data-share-url'))
       .toContain('#d=');
     const shareUrl = await page.getByTestId('copy-url').getAttribute('data-share-url');
+    expect(shareUrl!.length).toBeLessThan(260);
     const hash = shareUrl!.slice(shareUrl!.indexOf('#'));
 
     const page2 = await context.newPage();
@@ -63,6 +70,9 @@ test.describe('Phase 2 Comprehensive Quality & Feature Audit', () => {
     await expect(page.getByTestId('corrupted-url-view')).toBeVisible();
     await page.getByTestId('recover-new-letter').click();
     await expect(page.getByTestId('letter-preview')).toBeVisible();
+
+    await page.goto('/#t=nonexistent-template-id');
+    await expect(page.getByTestId('corrupted-url-view')).toBeVisible();
     expect(pageErrors).toEqual([]);
   });
 
@@ -105,5 +115,21 @@ test.describe('Phase 2 Comprehensive Quality & Feature Audit', () => {
     expect(overflow).toBe(false);
     expect(pageErrors).toEqual([]);
     expect(externalRequests).toEqual([]);
+  });
+
+  test('7. mobile UA uses line.me/R/share direct app link while preserving short URL', async ({ browser }) => {
+    const mobileCtx = await browser.newContext({
+      userAgent:
+        'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1',
+      viewport: { width: 390, height: 844 },
+    });
+    const page = await mobileCtx.newPage();
+    await page.goto('/');
+    await expect
+      .poll(async () => page.getByTestId('share-line').getAttribute('href'))
+      .toContain('https://line.me/R/share?text=');
+    const lineHref = await page.getByTestId('share-line').getAttribute('href');
+    expect(decodeURIComponent(lineHref ?? '')).toContain('#t=partner-thanks');
+    await mobileCtx.close();
   });
 });

@@ -35,15 +35,17 @@ export function ShareBar({ state, routePath }: ShareBarProps) {
     if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
       void navigator.clipboard
         .writeText(shareUrl)
-        .then(() => setStatus('URLをコピーしました！LINEやDMにそのまま貼れます'))
+        .then(() =>
+          setStatus(`URLをコピーしました（${shareUrl.length}文字）！LINEやDMにそのまま貼れます`)
+        )
         .catch(() => {
           copyViaFallback(shareUrl);
-          setStatus('URLをコピーしました！');
+          setStatus(`URLをコピーしました（${shareUrl.length}文字）！`);
         });
       return;
     }
     copyViaFallback(shareUrl);
-    setStatus('URLをコピーしました！');
+    setStatus(`URLをコピーしました（${shareUrl.length}文字）！`);
   }
 
   async function handleSavePngQuick(): Promise<void> {

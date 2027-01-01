@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { LetterState } from '../../core/letter';
+import type { LetterState, LetterTemplate } from '../../core/letter';
 import {
   buildLetterShareUrl,
   buildLineShareHref,
@@ -17,6 +17,7 @@ export interface ShareLinksState {
 
 export function useShareLinks(state: LetterState, routePath: string): ShareLinksState {
   const [origin, setOrigin] = useState<string>(DEFAULT_SITE_URL);
+  const [isMobile, setIsMobile] = useState<boolean>(false);
   const [payload, setPayload] = useState<string>(() => state.initialHash ?? '');
   const workerRef = useRef<Worker | null>(null);
   const seqRef = useRef(0);
@@ -24,6 +25,9 @@ export function useShareLinks(state: LetterState, routePath: string): ShareLinks
   useEffect(() => {
     if (typeof window !== 'undefined' && window.location.origin) {
       setOrigin(window.location.origin);
+    }
+    if (typeof navigator !== 'undefined') {
+      setIsMobile(/Android|iPhone|iPad|iPod/i.test(navigator.userAgent));
     }
     if (typeof Worker === 'undefined') {
       return;
@@ -53,9 +57,12 @@ export function useShareLinks(state: LetterState, routePath: string): ShareLinks
       workerRef.current.postMessage({ id: nextId, state });
       return;
     }
-    void import('../../core/serializer').then(({ serializeLetterState }) => {
+    void Promise.all([
+      import('../../core/serializer'),
+      import('../../generated/templates.baked.json'),
+    ]).then(([{ serializeLetterState }, tplMod]) => {
       if (seqRef.current === nextId) {
-        setPayload(serializeLetterState(state));
+        setPayload(serializeLetterState(state, tplMod.default as LetterTemplate[]));
       }
     });
   }, [state]);
@@ -64,9 +71,9 @@ export function useShareLinks(state: LetterState, routePath: string): ShareLinks
     const shareUrl = buildLetterShareUrl(origin, routePath, payload);
     return {
       shareUrl,
-      lineHref: buildLineShareHref(state, shareUrl),
+      lineHref: buildLineShareHref(state, shareUrl, isMobile),
       xHref: buildXShareHref(state, shareUrl),
       tooLongForUrl: isShareUrlTooLong(shareUrl),
     };
-  }, [origin, routePath, payload, state]);
+  }, [origin, routePath, payload, state, isMobile]);
 }

@@ -27,4 +27,5 @@ export const FALLBACK_TEMPLATE: LetterTemplate = {
   psText: '追伸：落ち着いたらまたゆっくりお茶しようね。',
   theme: 'sakura',
   stamp: '感謝',
+  initialHash: 't:partner-thanks',
 };

@@ -2,8 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { z } from 'zod';
 import { Client } from 'pg';
-import { createStateFromTemplate, type LetterTemplate } from '../src/core/letter.ts';
-import { serializeLetterState } from '../src/core/serializer.ts';
+import { type LetterTemplate } from '../src/core/letter.ts';
 
 const TemplateSchema = z.object({
   id: z.string().min(1).max(64),
@@ -101,7 +100,7 @@ async function main(): Promise<void> {
 
   const baked: LetterTemplate[] = validated.map((tpl) => ({
     ...tpl,
-    initialHash: serializeLetterState(createStateFromTemplate(tpl)),
+    initialHash: `t:${tpl.id}`,
   }));
 
   const outDir = path.resolve(process.cwd(), 'src/generated');

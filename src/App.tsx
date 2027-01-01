@@ -137,7 +137,7 @@ export function App({
                   onRemoveStamp={studio.removeStamp}
                   onPreviewEnvelope={studio.previewEnvelope}
                 />
-                <ShareBar state={studio.state} routePath={withBase(initialRoute.path)} />
+                <ShareBar state={studio.state} routePath={withBase('/')} />
               </div>
 
               {studio.viewMode === 'write' && (
