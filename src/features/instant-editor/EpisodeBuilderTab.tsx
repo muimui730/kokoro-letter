@@ -7,40 +7,36 @@ interface EpisodeBuilderTabProps {
   onInsertParagraph: (paragraph: string) => void;
 }
 
-const OCCASION_CHIPS = ['この前のごはん', '忙しいときのフォロー', 'いつも笑顔でいてくれること'];
-const HIGHLIGHT_CHIPS = ['話を丁寧に聞いてくれたこと', 'さりげない一言に救われたこと', '準備を頑張ってくれたこと'];
-const WISH_CHIPS = ['またゆっくりお茶しよう', '体調に気をつけて過ごしてね', 'これからもよろしく'];
+const MOMENT_CHIPS = ['この前のごはん', '忙しいときのフォロー', 'いつも笑顔でいてくれること'];
+const KINDNESS_CHIPS = ['丁寧に話を聞いてくれたこと', '相手を気づかう一言をかけてくれたこと', '陰でそっと支えてくれたこと'];
+const FEELING_CHIPS = ['またゆっくりお茶しよう', '体調に気をつけて過ごしてね', 'これからもよろしく'];
 
 export function EpisodeBuilderTab({ tier, onInsertParagraph }: EpisodeBuilderTabProps) {
-  const [occasion, setOccasion] = useState('');
-  const [highlight, setHighlight] = useState('');
-  const [wish, setWish] = useState('');
+  const [moment, setMoment] = useState('');
+  const [kindness, setKindness] = useState('');
+  const [feeling, setFeeling] = useState('');
+  const [noBurden, setNoBurden] = useState(true);
 
-  const preview = composeEpisodeParagraph({ occasion, highlight, wish }, tier);
+  const preview = composeEpisodeParagraph({ moment, kindness, feeling, noBurden }, tier);
 
   return (
     <div className="episode-builder">
       <div className="builder-field">
         <label className="builder-field__label" htmlFor="ep-occasion">
-          ① きっかけ（いつ・どんな時）
+          ① 相手がしてくれたこと・浮かんだ場面は？
         </label>
         <input
           id="ep-occasion"
           type="text"
           maxLength={40}
           data-testid="builder-occasion"
-          value={occasion}
-          onChange={(e) => setOccasion(e.target.value)}
-          placeholder="例：先日のプロジェクト"
+          value={moment}
+          onChange={(e) => setMoment(e.target.value)}
+          placeholder="例：先日の打ち合わせ"
         />
         <div className="builder-chips">
-          {OCCASION_CHIPS.map((chip) => (
-            <button
-              key={chip}
-              type="button"
-              className="mini-chip"
-              onClick={() => setOccasion(chip)}
-            >
+          {MOMENT_CHIPS.map((chip) => (
+            <button key={chip} type="button" className="mini-chip" onClick={() => setMoment(chip)}>
               {chip}
             </button>
           ))}
@@ -49,25 +45,20 @@ export function EpisodeBuilderTab({ tier, onInsertParagraph }: EpisodeBuilderTab
 
       <div className="builder-field">
         <label className="builder-field__label" htmlFor="ep-highlight">
-          ② 嬉しかったこと・助かった点
+          ② そこに感じた相手の優しさ・素敵さは？
         </label>
         <input
           id="ep-highlight"
           type="text"
           maxLength={60}
           data-testid="builder-highlight"
-          value={highlight}
-          onChange={(e) => setHighlight(e.target.value)}
-          placeholder="例：優しく声をかけてくれたこと"
+          value={kindness}
+          onChange={(e) => setKindness(e.target.value)}
+          placeholder="例：落ち着いてフォローしてくれたこと"
         />
         <div className="builder-chips">
-          {HIGHLIGHT_CHIPS.map((chip) => (
-            <button
-              key={chip}
-              type="button"
-              className="mini-chip"
-              onClick={() => setHighlight(chip)}
-            >
+          {KINDNESS_CHIPS.map((chip) => (
+            <button key={chip} type="button" className="mini-chip" onClick={() => setKindness(chip)}>
               {chip}
             </button>
           ))}
@@ -76,30 +67,35 @@ export function EpisodeBuilderTab({ tier, onInsertParagraph }: EpisodeBuilderTab
 
       <div className="builder-field">
         <label className="builder-field__label" htmlFor="ep-wish">
-          ③ これからの一言（結び）
+          ③ 今の気持ち・相手への願いは？
         </label>
         <input
           id="ep-wish"
           type="text"
           maxLength={50}
           data-testid="builder-wish"
-          value={wish}
-          onChange={(e) => setWish(e.target.value)}
-          placeholder="例：またゆっくりお茶しよう"
+          value={feeling}
+          onChange={(e) => setFeeling(e.target.value)}
+          placeholder="例：またゆっくり話そう"
         />
         <div className="builder-chips">
-          {WISH_CHIPS.map((chip) => (
-            <button
-              key={chip}
-              type="button"
-              className="mini-chip"
-              onClick={() => setWish(chip)}
-            >
+          {FEELING_CHIPS.map((chip) => (
+            <button key={chip} type="button" className="mini-chip" onClick={() => setFeeling(chip)}>
               {chip}
             </button>
           ))}
         </div>
       </div>
+
+      <label className="builder-toggle">
+        <input
+          type="checkbox"
+          data-testid="builder-noburden"
+          checked={noBurden}
+          onChange={(e) => setNoBurden(e.target.checked)}
+        />
+        <span>「お返事はいらないよ」の安心一言も添える</span>
+      </label>
 
       <p className="builder-preview" aria-label="組み立てプレビュー">
         {preview}

@@ -236,7 +236,9 @@ button:active { scale: 0.98; }
   margin-bottom: 14px; padding: 12px 16px; border-radius: 12px; background: #eef9f1; border: 1px solid #a9dfb9;
 }
 .received-banner__text { margin: 0; font-size: 14px; font-weight: 700; color: #1b5c34; }
+.received-banner__actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .received-banner__btn { border: none; background: #1b5c34; color: #ffffff; border-radius: 8px; padding: 8px 14px; font-size: 13px; font-weight: 700; cursor: pointer; }
+.received-banner__btn--sub { background: #ffffff; color: #1b5c34; border: 1px solid #86c99d; }
 
 .seo-section { margin-top: 28px; padding-top: 24px; border-top: 1px solid var(--border); }
 .seo-section__grid { display: grid; grid-template-columns: 1fr 1.2fr; gap: 20px; }

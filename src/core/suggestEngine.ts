@@ -3,14 +3,14 @@ import { getMonthlySeasonGreeting } from './suggestPoliteness';
 import type {
   DiagnosisTip,
   EpisodeDraftInput,
-  LetterBalanceScore,
+  LetterWarmthStatus,
   PolitenessTier,
 } from './suggestTypes';
 
 export type {
   DiagnosisTip,
   EpisodeDraftInput,
-  LetterBalanceScore,
+  LetterWarmthStatus,
   MicroSceneCategory,
   MicroSceneItem,
   PolitenessTier,
@@ -111,68 +111,83 @@ export function analyzeLetterContext(
   tier: PolitenessTier,
   month: number
 ): {
-  scores: LetterBalanceScore;
+  status: LetterWarmthStatus;
   tip: DiagnosisTip;
   seasonal: { label: string; phrase: string };
 } {
   const text = `${state.body}\n${state.psText}`;
-  const hasGratitude = /(ありがとう|感謝|御礼|助かった|嬉しい)/.test(text);
-  const hasSpecificity = state.body.length >= 65 || /(あのとき|先日|いつも|笑顔|言葉|姿)/.test(state.body);
-  const hasCare = /(無理|休んで|体調|体|ご自愛|応援|元気)/.test(text);
-  const hasClosing = /(よろしく|また|願|応援|返信|お返事)/.test(text) || Boolean(state.psText.trim());
+  const hasApologyOnly =
+    /(すみません|すまない|申し訳|ごめん)/.test(state.body) &&
+    !/(ありがとう|感謝|御礼|嬉しい|助かった)/.test(state.body);
+  const hasWarmth = /(ありがとう|感謝|御礼|助かった|嬉しい|おめでとう|応援)/.test(text);
+  const hasSpecificity =
+    state.body.length >= 58 ||
+    /(優しさ|気遣い|丁寧|頑張|笑顔|素敵|助けて|気にかけて|支えて|言葉|あのとき)/.test(state.body);
+  const hasLowBurden = /(返信|お返事|気遣い|無理|ゆっくり|マイペース|ご自愛|休んで)/.test(text);
 
-  const scores: LetterBalanceScore = {
-    gratitude: hasGratitude ? 95 : 40,
-    specificity: hasSpecificity ? 90 : 45,
-    care: hasCare ? 90 : 40,
-    closing: hasClosing ? 92 : 45,
-  };
-
+  const status: LetterWarmthStatus = { warmth: hasWarmth, specificity: hasSpecificity, lowBurden: hasLowBurden };
   const seasonal = getMonthlySeasonGreeting(month, tier);
 
-  if (!hasGratitude) {
+  if (hasApologyOnly) {
     return {
-      scores,
+      status,
       seasonal,
       tip: {
-        id: 'add-gratitude',
-        axisLabel: '感謝の核を補強',
-        message: '「ありがとう」の一言を添えると、手紙全体の温度感がぐっと上がります。',
-        actionLabel: '感謝の一文を追加',
+        id: 'pair-warmth-with-apology',
+        axisLabel: '「ありがとう」を重ねる',
+        message: '謝罪に温かな感謝を添えると、申し訳なさだけでなく親愛や思いやりが伝わります。',
+        actionLabel: '感謝の温かさを添える',
         phrase:
           tier === 'formal'
-            ? '日頃の温かなお心遣いに、心より御礼申し上げます。'
-            : 'いつもそばで気にかけてくれて本当にありがとう。',
-        position: 'start',
-      },
-    };
-  }
-  if (!hasCare) {
-    return {
-      scores,
-      seasonal,
-      tip: {
-        id: 'add-care',
-        axisLabel: '思いやり＋1',
-        message: '相手を気遣うクッション言葉を足すと、受け手の心に余韻が残ります。',
-        actionLabel: '労いの言葉を足す',
-        phrase:
-          tier === 'formal'
-            ? 'お忙しい折、どうかご無理をなさいませんようご自愛ください。'
-            : '忙しい毎日だと思うけれど、どうか無理しすぎないでね。',
+            ? '温かなお心遣いに、心より感謝申し上げます。'
+            : 'いつも優しく向き合ってくれて、本当にありがとう。',
         position: 'end',
       },
     };
   }
-  if (!hasClosing) {
+  if (!hasSpecificity) {
     return {
-      scores,
+      status,
+      seasonal,
+      tip: {
+        id: 'add-other-praising',
+        axisLabel: '相手の素敵さに光を当てる',
+        message: '「何がどう嬉しかったか」や相手の誠実さをひとこと添えると、心に深く届きます。',
+        actionLabel: '優しさを言葉にする',
+        phrase:
+          tier === 'formal'
+            ? 'いつも丁寧に寄り添いお支えくださるお心遣いに、心より感謝しております。'
+            : '忙しい中でも気にかけてくれるあなたの優しさに、いつも救われています。',
+        position: 'end',
+      },
+    };
+  }
+  if ((state.mood === 'birthday' || state.mood === 'anniversary' || state.mood === 'cheer') && !hasWarmth) {
+    return {
+      status,
+      seasonal,
+      tip: {
+        id: 'add-celebration',
+        axisLabel: '嬉しい想いを一緒に喜ぶ',
+        message: 'これまでの頑張りや特別な日を一緒に喜ぶ言葉を添えると、幸福感がふくらみます。',
+        actionLabel: '祝福の言葉を添える',
+        phrase:
+          tier === 'formal'
+            ? 'これまでのご尽力に敬意を表しますとともに、心よりお祝い申し上げます。'
+            : 'ずっと頑張ってきたことを知っているから、私まで本当に嬉しいです！',
+        position: 'start',
+      },
+    };
+  }
+  if (!hasLowBurden) {
+    return {
+      status,
       seasonal,
       tip: {
         id: 'add-noburden',
-        axisLabel: '返事の負担ゼロ',
-        message: '「返信はいらないよ」の一言を加えると、相手の心理的負担が軽くなります。',
-        actionLabel: '気楽な結びを追加',
+        axisLabel: 'そっと安心感を添える',
+        message: '「返事はお気遣いなく」と添えることで、相手がプレッシャーなく受け取れます。',
+        actionLabel: '「返信いらないよ」を添える',
         phrase:
           tier === 'formal'
             ? 'なおご返信には及びませんので、どうぞお気遣いなさらないでください。'
@@ -182,12 +197,12 @@ export function analyzeLetterContext(
     };
   }
   return {
-    scores,
+    status,
     seasonal,
     tip: {
       id: 'add-season',
-      axisLabel: '完成度 ◎・季節感を添える',
-      message: '構成バランスが整っています。季節の一言を冒頭に添えるのもおすすめです。',
+      axisLabel: '心がほどける整った文面です',
+      message: '温かさ・具体性・安心感が揃っています。季節の一言を冒頭に添えるのも素敵です。',
       actionLabel: `${seasonal.label}の挨拶を追加`,
       phrase: seasonal.phrase,
       position: 'start',
@@ -196,15 +211,20 @@ export function analyzeLetterContext(
 }
 
 export function composeEpisodeParagraph(input: EpisodeDraftInput, tier: PolitenessTier): string {
-  const occasion = input.occasion.trim() || '先日の時間';
-  const highlight = input.highlight.trim() || 'さりげなく優しく声をかけてくれたこと';
-  const wish = input.wish.trim() || 'またゆっくり話そう';
+  const moment = input.moment.trim() || '先日の時間';
+  const kindness = input.kindness.trim() || 'さりげなく優しく寄り添ってくれたこと';
+  const feeling = input.feeling.trim() || 'またゆっくりお茶しよう';
+  const burdenLine = input.noBurden
+    ? tier === 'formal'
+      ? ' お忙しい折、ご返信には及びません。'
+      : ' お返事は気にせず、ゆっくり読んでね。'
+    : '';
 
   if (tier === 'formal') {
-    return `${occasion}の折には、${highlight}いただき誠にありがとうございました。温かなご配慮に深く感謝申し上げます。これからも${wish}ことができますと幸いです。`;
+    return `${moment}の折には、${kindness}いただき誠にありがとうございました。温かなお人柄に深く感謝申し上げます。これからも${feeling}ことができますと幸いです。${burdenLine}`.trim();
   }
   if (tier === 'polite') {
-    return `${occasion}のとき、${highlight}のがとても印象に残っています。本当にありがとうございました。これからも${wish}くださいね。`;
+    return `${moment}のとき、${kindness}の優しさにとても心強くなりました。本当にありがとうございます。これからも${feeling}くださいね。${burdenLine}`.trim();
   }
-  return `${occasion}のとき、${highlight}のが本当に嬉しかったよ！改めてありがとう。これからも${wish}ね！`;
+  return `${moment}のとき、${kindness}のが本当に嬉しくて救われたよ！いつもありがとう。これからも${feeling}ね！${burdenLine}`.trim();
 }

@@ -147,12 +147,13 @@ test.describe('Phase 3 Production Release Audit Gates', () => {
     }
   });
 
-  test('5. P.S., vertical writing, goldfoil, butterfly stamp, and psychology recipe round-trip', async ({ page, context }) => {
+  test('5. P.S., vertical writing, goldfoil, butterfly stamp, and unified healing phrases round-trip', async ({ page, context }) => {
     await page.goto('/sorry');
     await expect(page.getByTestId('mood-sorry')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByText('心理学・文法')).toHaveCount(0);
 
     await page.getByTestId('ps-input').fill('追伸：返信は落ち着いてからで大丈夫だよ。');
-    await page.getByTestId('phrase-tab-psychology').click();
+    await page.getByTestId('phrase-tab-phrases').click();
     await page.getByRole('button', { name: /\+ .*大切な関係だから/ }).click();
 
     await page.getByTestId('open-customize').click();
@@ -182,7 +183,7 @@ test.describe('Phase 3 Production Release Audit Gates', () => {
     await page2.close();
   });
 
-  test('6. Koto-ba Assist Pro (politeness, undo, micro-scenes, episode builder), hero unboxing demo & mizuhiki ritual round-trip', async ({ page, context }) => {
+  test('6. Seamlessly integrated healing context tip, 3-question builder, kintsugi + mizuhiki round-trip & 3-sec reply', async ({ page, context }) => {
     await page.goto('/');
 
     // Hero 1-tap unboxing demo
@@ -191,8 +192,15 @@ test.describe('Phase 3 Production Release Audit Gates', () => {
     await page.getByTestId('open-envelope').click();
     await expect(page.getByTestId('letter-preview')).toBeVisible();
 
-    // Politeness conversion + Undo
+    // Japanese sumimasen apology-only check -> gratitude tip enrichment + Undo
     const textarea = page.getByTestId('body-textarea');
+    await textarea.fill('遅れてすみません。');
+    await expect(page.getByTestId('context-tip')).toContainText('ありがとう');
+    await page.getByTestId('apply-context-tip').click();
+    await expect(textarea).toHaveValue(/ありがとう/);
+    await page.getByTestId('undo-suggest').click();
+
+    // Politeness conversion + Undo
     await textarea.fill('いつも本当にありがとう。これからもよろしくね。');
     await page.getByTestId('tier-formal').click();
     await page.getByTestId('convert-politeness').click();
@@ -205,18 +213,18 @@ test.describe('Phase 3 Production Release Audit Gates', () => {
     await page.getByTestId('apply-scene-oshikatsu').click();
     await expect(textarea).toHaveValue(/元気と勇気をもらっています/);
     await page.getByTestId('undo-suggest').click();
-    await expect(textarea).toHaveValue('いつも本当にありがとう。これからもよろしくね。');
 
-    // Episode builder
+    // 3-question other-praising builder (with low-burden cushion)
     await page.getByTestId('phrase-tab-builder').click();
     await page.getByTestId('builder-occasion').fill('昨日の打ち合わせ');
     await page.getByTestId('builder-highlight').fill('丁寧にフォローして');
     await page.getByTestId('compose-episode-btn').click();
     await expect(textarea).toHaveValue(/昨日の打ち合わせ/);
 
-    // Mizuhiki unboxing ritual + #d= round-trip
+    // Kintsugi paper + Mizuhiki unboxing ritual + #d= round-trip + 3-sec quick reply
     await page.getByTestId('open-customize').click();
     await expect(page.getByTestId('customize-sheet')).toBeVisible();
+    await page.getByTestId('shape-kintsugi').click();
     await page.getByTestId('ritual-mizuhiki').click();
     await page.getByTestId('close-customize').click();
 
@@ -231,6 +239,10 @@ test.describe('Phase 3 Production Release Audit Gates', () => {
     await expect(page2.getByTestId('envelope-overlay')).toHaveAttribute('data-envelope-ritual', 'mizuhiki');
     await page2.getByTestId('open-envelope').click();
     await expect(page2.getByTestId('letter-preview')).toHaveAttribute('data-envelope-ritual', 'mizuhiki');
+    await expect(page2.getByTestId('letter-preview')).toHaveClass(/letter-card--kintsugi/);
+
+    await page2.getByTestId('reply-quick').click();
+    await expect(page2.getByTestId('body-textarea')).toHaveValue(/温かい気持ちになりました/);
     await page2.close();
   });
 });

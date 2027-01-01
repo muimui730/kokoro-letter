@@ -19,7 +19,8 @@ export type PaperShape =
   | 'goldfoil'
   | 'botanical'
   | 'polaroid'
-  | 'airmail';
+  | 'airmail'
+  | 'kintsugi';
 export type AspectRatio = '3:4' | '1:1';
 export type FontFamilyId = 'mincho' | 'gothic' | 'handwriting' | 'rounded';
 export type TextAlign = 'left' | 'center';
@@ -133,7 +134,8 @@ export function isMoodId(v: string): v is MoodId {
 export function isPaperShape(v: string): v is PaperShape {
   return (
     v === 'rounded' || v === 'lined' || v === 'washi' || v === 'ribbon' ||
-    v === 'goldfoil' || v === 'botanical' || v === 'polaroid' || v === 'airmail'
+    v === 'goldfoil' || v === 'botanical' || v === 'polaroid' || v === 'airmail' ||
+    v === 'kintsugi'
   );
 }
 
@@ -258,4 +260,22 @@ export function clampLetterState(state: LetterState): LetterState {
       rotate: clampNum(s.rotate ?? 0, -45, 45, 0),
     })),
   };
+}
+
+export function buildQuickReplyState(received: LetterState): LetterState {
+  const sender = received.fromName.replace(/(?:より|から)$/, '').trim() || '大切なあなた';
+  const myName = received.toName.replace(/(?:へ|様|さん)$/, '').trim() || '心をこめて';
+  return clampLetterState({
+    ...received,
+    templateId: 'quick-reply',
+    mood: 'thanks',
+    toName: `${sender}へ`,
+    title: '温かい手紙をありがとう',
+    body: '心のこもった手紙をありがとう！開いた瞬間、とても温かい気持ちになりました。\nゆっくり読ませてもらったよ。これからもお互い無理せず、笑顔で過ごそうね。',
+    fromName: myName,
+    psText: '追伸：お返事はお気遣いなくね！',
+    stamp: '感謝',
+    initialHash: undefined,
+    stamps: [],
+  });
 }

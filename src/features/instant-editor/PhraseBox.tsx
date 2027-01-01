@@ -10,7 +10,7 @@ import {
   type MicroSceneItem,
   type PolitenessTier,
 } from '../../core/suggestEngine';
-import { getPhraseSuggestions, PSYCHOLOGY_RECIPES } from '../../core/suggester';
+import { getContextHealingGroups, getPhraseSuggestions } from '../../core/suggester';
 import { EpisodeBuilderTab } from './EpisodeBuilderTab';
 import { MicroSceneTab } from './MicroSceneTab';
 
@@ -30,7 +30,7 @@ interface PhraseBoxProps {
   onUndo: () => void;
 }
 
-type PhraseTab = 'phrases' | 'scenes' | 'titles' | 'builder' | 'psychology' | 'ps';
+type PhraseTab = 'phrases' | 'scenes' | 'builder' | 'titles' | 'ps';
 
 export function PhraseBox({
   state,
@@ -49,10 +49,11 @@ export function PhraseBox({
   }, [state.recipient]);
 
   const suggestions = getPhraseSuggestions(state.recipient, state.mood);
+  const healingGroups = getContextHealingGroups(state.mood);
   const titles = getTitleSuggestions(state.recipient, state.mood, tier);
   const psList = getPsSuggestions(state.recipient, tier);
   const currentMonth = new Date().getMonth() + 1;
-  const { scores, tip } = analyzeLetterContext(state, tier, currentMonth);
+  const { status, tip } = analyzeLetterContext(state, tier, currentMonth);
 
   function handleApplyScene(scene: MicroSceneItem): void {
     onApplyPreset({
@@ -116,8 +117,8 @@ export function PhraseBox({
       <div className="context-tip" role="status" data-testid="context-tip">
         <div className="context-tip__info">
           <span className="context-tip__badge">{tip.axisLabel}</span>
-          <span className="context-tip__scores" aria-hidden="true">
-            感謝{scores.gratitude}% / 具体{scores.specificity}% / 気遣い{scores.care}%
+          <span className="context-tip__scores">
+            温かさ{status.warmth ? '◎' : '○'} / 具体性{status.specificity ? '◎' : '○'} / 安心感{status.lowBurden ? '◎' : '○'}
           </span>
         </div>
         <button
@@ -134,11 +135,10 @@ export function PhraseBox({
 
       <div className="phrase-box__tabs" role="tablist" aria-label="サジェスト機能切替">
         {([
-          ['phrases', '書き出し・結び'],
+          ['phrases', '心に響く一言'],
           ['scenes', 'シーン16選'],
+          ['builder', '3つの質問で作る'],
           ['titles', 'タイトル'],
-          ['builder', '穴埋め作成'],
-          ['psychology', '心理学・文法'],
           ['ps', '追伸 P.S.'],
         ] as const).map(([tab, label]) => (
           <button
@@ -156,65 +156,8 @@ export function PhraseBox({
       </div>
 
       {phraseTab === 'phrases' && (
-        <div className="phrase-box__sections">
-          <p className="phrase-group-label">書き出し（先頭に挿入）</p>
-          <div className="phrase-box__chips">
-            {suggestions.openings.map((phrase) => (
-              <button
-                key={phrase}
-                type="button"
-                className="phrase-chip"
-                onClick={() => onInsertPhrase(phrase, 'start')}
-              >
-                + {phrase}
-              </button>
-            ))}
-          </div>
-          <p className="phrase-group-label">労い・結び（末尾に追記）</p>
-          <div className="phrase-box__chips">
-            {[...suggestions.cares.slice(0, 2), ...suggestions.closings.slice(0, 2)].map((phrase) => (
-              <button
-                key={phrase}
-                type="button"
-                className="phrase-chip"
-                onClick={() => onInsertPhrase(phrase, 'end')}
-              >
-                + {phrase}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {phraseTab === 'scenes' && <MicroSceneTab onApplyScene={handleApplyScene} />}
-
-      {phraseTab === 'titles' && (
-        <div className="phrase-box__chips">
-          {titles.map((title) => (
-            <button
-              key={title}
-              type="button"
-              className="phrase-chip"
-              onClick={() => onApplyPreset({ title })}
-            >
-              タイトルに設定: {title}
-            </button>
-          ))}
-        </div>
-      )}
-
-      {phraseTab === 'builder' && (
-        <EpisodeBuilderTab
-          tier={tier}
-          onInsertParagraph={(paragraph) =>
-            onApplyPreset({ body: appendPhraseToBody(state.body, paragraph, 'end') })
-          }
-        />
-      )}
-
-      {phraseTab === 'psychology' && (
         <div className="recipe-list">
-          {PSYCHOLOGY_RECIPES.map((group) => (
+          {healingGroups.map((group) => (
             <div key={group.id} className="recipe-group">
               <p className="recipe-group__title">{group.title}</p>
               <p className="recipe-group__hint">{group.hint}</p>
@@ -233,6 +176,57 @@ export function PhraseBox({
                 ))}
               </div>
             </div>
+          ))}
+          <div className="recipe-group">
+            <p className="recipe-group__title">書き出し・労い・結びフレーズ</p>
+            <div className="phrase-box__chips">
+              {suggestions.openings.map((phrase) => (
+                <button
+                  key={phrase}
+                  type="button"
+                  className="phrase-chip"
+                  onClick={() => onInsertPhrase(phrase, 'start')}
+                >
+                  + {phrase}
+                </button>
+              ))}
+              {[...suggestions.cares.slice(0, 1), ...suggestions.closings.slice(0, 2)].map((phrase) => (
+                <button
+                  key={phrase}
+                  type="button"
+                  className="phrase-chip"
+                  onClick={() => onInsertPhrase(phrase, 'end')}
+                >
+                  + {phrase}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {phraseTab === 'scenes' && <MicroSceneTab onApplyScene={handleApplyScene} />}
+
+      {phraseTab === 'builder' && (
+        <EpisodeBuilderTab
+          tier={tier}
+          onInsertParagraph={(paragraph) =>
+            onApplyPreset({ body: appendPhraseToBody(state.body, paragraph, 'end') })
+          }
+        />
+      )}
+
+      {phraseTab === 'titles' && (
+        <div className="phrase-box__chips">
+          {titles.map((title) => (
+            <button
+              key={title}
+              type="button"
+              className="phrase-chip"
+              onClick={() => onApplyPreset({ title })}
+            >
+              タイトルに設定: {title}
+            </button>
           ))}
         </div>
       )}

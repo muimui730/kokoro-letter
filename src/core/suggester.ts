@@ -6,62 +6,78 @@ export interface PhraseSet {
   closings: readonly string[];
 }
 
-export interface PsychologyRecipeGroup {
-  id: 'imessage' | 'gratitude' | 'repair' | 'seasonal' | 'noburden';
+export interface HealingExpressionGroup {
+  id: 'praise' | 'celebrate' | 'repair' | 'noburden' | 'seasonal';
   title: string;
   hint: string;
   phrases: readonly string[];
 }
 
-export const PSYCHOLOGY_RECIPES: readonly PsychologyRecipeGroup[] = [
+export const HEALING_EXPRESSION_GROUPS: readonly HealingExpressionGroup[] = [
   {
-    id: 'imessage',
-    title: 'Iメッセージ（心理的安全性）',
-    hint: '「あなたは〜」ではなく「私は〜と感じた」で素直に伝えます',
+    id: 'praise',
+    title: '相手の優しさに光を当てる',
+    hint: '出来事だけでなく、相手が注いでくれた思いやりを具体的に言葉にします',
     phrases: [
+      '忙しい中でも気にかけてくれる優しさが、本当に素敵だなと思います。',
+      '目立たないところでも丁寧に向き合う姿に、いつも心強く支えられています。',
       'あなたのその一言に、私はとても救われました。',
-      '一緒に話せると、私は自然と安心した気持ちになります。',
-      'あのとき助けてくれて、私は本当に嬉しかったです。',
     ],
   },
   {
-    id: 'gratitude',
-    title: '承認・感謝（Find-Remind-Bind）',
-    hint: '行動だけでなく相手の誠実さや思いやりに光を当てます',
+    id: 'celebrate',
+    title: '嬉しい出来事を一緒に喜ぶ',
+    hint: '相手の努力や喜びをまっすぐ言葉にして、温かな余韻を重ねます',
     phrases: [
-      '忙しい中でも気にかけてくれる優しさが、本当に素敵だなと思います。',
-      '目立たないところでも丁寧に向き合う姿に、いつも励まされています。',
+      'ずっと頑張ってきたことを知っているから、本当に嬉しく思っています！',
+      '一緒に喜び合えることが、私にとっても何よりの幸せです。',
     ],
   },
   {
     id: 'repair',
-    title: '関係修復の試み（Repair Attempt）',
-    hint: '言い訳せず「関係を大切にしたい意図」を先に示します',
+    title: 'すれ違いをそっとほどく',
+    hint: '言い訳より先に「大切な関係だから向き合いたい」という気持ちを届けます',
     phrases: [
       '嫌な気持ちにさせてしまいごめんなさい。大切な関係だから向き合いたいです。',
       '少し深呼吸して、また穏やかに話せたら嬉しいなと思っています。',
     ],
   },
   {
-    id: 'seasonal',
-    title: '時候の挨拶（和語調・漢語調）',
-    hint: '季節感のクッションで手紙を柔らかく始めます',
+    id: 'noburden',
+    title: '「返信いらないよ」の安心感',
+    hint: '受け手の「ちゃんとお返ししなきゃ」という気持ちの荷物を軽くします',
     phrases: [
-      '朝夕はめっきり涼しくなり、季節の移ろいを感じる頃となりました。',
-      '柔らかな日差しに新しい季節の訪れを感じる今日この頃、いかがお過ごしですか。',
-      '新緑の候、ますますご健勝のこととお慶び申し上げます。',
+      'お返事や気遣いはいらないからね！ただ感謝を伝えたかっただけです。',
+      '落ち着いたタイミングで読んでもらえたら、それだけで十分です。',
     ],
   },
   {
-    id: 'noburden',
-    title: '負担ゼロの一言（お返し圧の軽減）',
-    hint: '受け手の「返事しなきゃ」という心理的負債を防ぎます',
+    id: 'seasonal',
+    title: '季節のやわらかい一言',
+    hint: '季節感のクッションを冒頭に添えると、読む前の緊張がふっと和らぎます',
     phrases: [
-      'お返事や気遣いはいらないからね！ただ感謝を伝えたかっただけです。',
-      '落ち着いたタイミングで読んでもらえたら十分です。',
+      '朝夕の空気に季節の移ろいを感じる頃ですね。お変わりなくお過ごしですか？',
+      '柔らかな日差しに新しい季節の訪れを感じる今日この頃、いかがお過ごしですか。',
     ],
   },
 ];
+
+export function getContextHealingGroups(mood: MoodId): readonly HealingExpressionGroup[] {
+  const priority: Record<MoodId, readonly HealingExpressionGroup['id'][]> = {
+    sorry: ['repair', 'noburden', 'praise', 'seasonal', 'celebrate'],
+    birthday: ['celebrate', 'praise', 'noburden', 'seasonal', 'repair'],
+    anniversary: ['celebrate', 'praise', 'noburden', 'seasonal', 'repair'],
+    cheer: ['celebrate', 'praise', 'noburden', 'seasonal', 'repair'],
+    thanks: ['praise', 'noburden', 'seasonal', 'celebrate', 'repair'],
+    care: ['praise', 'noburden', 'seasonal', 'celebrate', 'repair'],
+    season: ['seasonal', 'praise', 'noburden', 'celebrate', 'repair'],
+    yoroshiku: ['praise', 'noburden', 'celebrate', 'seasonal', 'repair'],
+  };
+  const order = priority[mood] ?? priority.thanks;
+  return order
+    .map((id) => HEALING_EXPRESSION_GROUPS.find((g) => g.id === id))
+    .filter((g): g is HealingExpressionGroup => Boolean(g));
+}
 
 const RECIPIENT_PHRASES: Record<RecipientId, PhraseSet> = {
   partner: {

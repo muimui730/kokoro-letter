@@ -15,11 +15,10 @@ export interface MicroSceneItem {
   ritual: EnvelopeRitual;
 }
 
-export interface LetterBalanceScore {
-  gratitude: number;
-  specificity: number;
-  care: number;
-  closing: number;
+export interface LetterWarmthStatus {
+  warmth: boolean;
+  specificity: boolean;
+  lowBurden: boolean;
 }
 
 export interface DiagnosisTip {
@@ -32,7 +31,8 @@ export interface DiagnosisTip {
 }
 
 export interface EpisodeDraftInput {
-  occasion: string;
-  highlight: string;
-  wish: string;
+  moment: string;
+  kindness: string;
+  feeling: string;
+  noBurden: boolean;
 }

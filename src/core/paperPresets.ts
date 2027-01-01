@@ -9,6 +9,7 @@ export const PAPER_SHAPES: readonly { id: PaperShape; label: string }[] = [
   { id: 'botanical', label: 'ボタニカル' },
   { id: 'polaroid', label: 'ポラロイド' },
   { id: 'airmail', label: 'エアメール' },
+  { id: 'kintsugi', label: '金継ぎ和紙' },
 ];
 
 export const PASTEL_PRESETS: readonly string[] = [

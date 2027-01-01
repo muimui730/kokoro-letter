@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  buildQuickReplyState,
   clampLetterState,
   createStateFromTemplate,
   findTemplateByRecipientAndMood,
@@ -248,6 +249,17 @@ export function useLetterStudio(initialTemplate: LetterTemplate) {
     setIsSelfPreviewEnvelope(false);
   }
 
+  function startQuickReply(): void {
+    if (typeof window !== 'undefined' && window.location.hash) {
+      window.history.replaceState(null, '', window.location.pathname);
+    }
+    setState((prev) => buildQuickReplyState(prev));
+    setPreviousSnapshot(null);
+    setSelectedStampId(null);
+    setIsSelfPreviewEnvelope(false);
+    setViewMode('write');
+  }
+
   function resetToWrite(): void {
     if (typeof window !== 'undefined' && window.location.hash) {
       window.history.replaceState(null, '', window.location.pathname);
@@ -269,29 +281,9 @@ export function useLetterStudio(initialTemplate: LetterTemplate) {
   }
 
   return {
-    state,
-    settings,
-    viewMode,
-    canUndo: previousSnapshot !== null,
-    selectedStampId,
-    setSelectedStampId,
-    handleHydrateShared,
-    handleCorruptedUrl,
-    selectRecipient,
-    selectMood,
-    pickRandomTemplate,
-    patchState,
-    applyLetterPreset,
-    undoLetterEdit,
-    updateStyle,
-    addStamp,
-    moveStamp,
-    scaleStamp,
-    rotateStamp,
-    removeStamp,
-    previewEnvelope,
-    finishEnvelopeOpen,
-    resetToWrite,
-    updateSettings,
+    state, settings, viewMode, canUndo: previousSnapshot !== null, selectedStampId, setSelectedStampId,
+    handleHydrateShared, handleCorruptedUrl, selectRecipient, selectMood, pickRandomTemplate,
+    patchState, applyLetterPreset, undoLetterEdit, updateStyle, addStamp, moveStamp, scaleStamp,
+    rotateStamp, removeStamp, previewEnvelope, finishEnvelopeOpen, startQuickReply, resetToWrite, updateSettings,
   };
 }

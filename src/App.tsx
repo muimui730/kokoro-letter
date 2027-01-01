@@ -120,7 +120,11 @@ export function App({
 
         {(studio.viewMode === 'write' || studio.viewMode === 'received') && (
           <>
-            <ReceivedBanner visible={studio.viewMode === 'received'} onReset={studio.resetToWrite} />
+            <ReceivedBanner
+              visible={studio.viewMode === 'received'}
+              onQuickReply={studio.startQuickReply}
+              onReset={studio.resetToWrite}
+            />
 
             {studio.viewMode === 'write' && (
               <QuickControls

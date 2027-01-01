@@ -25,6 +25,14 @@
   background-clip: padding-box, border-box;
 }
 
+.letter-card--kintsugi {
+  border: 2px solid #c9a24e;
+  background-image:
+    linear-gradient(128deg, transparent 0 38%, rgba(212, 166, 74, 0.34) 38.4%, transparent 39.2%),
+    linear-gradient(42deg, transparent 0 68%, rgba(201, 162, 78, 0.28) 68.4%, transparent 69.1%);
+  box-shadow: inset 0 0 0 1px rgba(212, 166, 74, 0.32), 0 14px 32px rgba(42, 30, 20, 0.11);
+}
+
 .letter-card--decor-corners::before,
 .letter-card--decor-corners::after {
   content: '✦';

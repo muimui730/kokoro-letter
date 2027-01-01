@@ -56,6 +56,15 @@ export function drawShapeDecorations(
       ctx.fillRect(40 + i * 42, 34, 28, 10);
       ctx.fillRect(40 + i * 42, h - 44, 28, 10);
     }
+  } else if (shape === 'kintsugi') {
+    ctx.strokeStyle = 'rgba(201, 162, 78, 0.55)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(60, h * 0.28);
+    ctx.quadraticCurveTo(w * 0.45, h * 0.36, w - 64, h * 0.18);
+    ctx.moveTo(w * 0.22, h - 68);
+    ctx.quadraticCurveTo(w * 0.62, h * 0.72, w - 58, h * 0.84);
+    ctx.stroke();
   }
 
   if (frameDecor === 'corners') {
