@@ -1,0 +1,218 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  clampLetterState,
+  createStateFromTemplate,
+  findTemplateByRecipientAndMood,
+  type LetterState,
+  type LetterTemplate,
+  type MoodId,
+  type PaperStyle,
+  type RecipientId,
+} from '../../core/letter';
+import { extractHashState } from '../../core/shareUrl';
+import type { StampId } from '../../core/stamps';
+
+export type ViewMode = 'write' | 'envelope' | 'received' | 'corrupted';
+
+export interface AppSettings {
+  soundEnabled: boolean;
+  proofreadEnabled: boolean;
+  checkToneConsistency: boolean;
+}
+
+export const DEFAULT_SETTINGS: AppSettings = {
+  soundEnabled: true,
+  proofreadEnabled: true,
+  checkToneConsistency: false,
+};
+
+export function useLetterStudio(initialTemplate: LetterTemplate) {
+  const [catalog, setCatalog] = useState<readonly LetterTemplate[]>([initialTemplate]);
+  const [state, setState] = useState<LetterState>(() => createStateFromTemplate(initialTemplate));
+  const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
+  const [viewMode, setViewMode] = useState<ViewMode>('write');
+  const [isSelfPreviewEnvelope, setIsSelfPreviewEnvelope] = useState(false);
+  const [selectedStampId, setSelectedStampId] = useState<string | null>(null);
+  const hydratedIdbRef = useRef(false);
+
+  const loadFullCatalog = useCallback(async (): Promise<readonly LetterTemplate[]> => {
+    if (catalog.length >= 40) return catalog;
+    const mod = await import('../../generated/templates.baked.json');
+    const loaded = mod.default as LetterTemplate[];
+    setCatalog(loaded);
+    return loaded;
+  }, [catalog]);
+
+  const handleHydrateShared = useCallback((shared: LetterState) => {
+    setState(shared);
+    setSelectedStampId(null);
+    setIsSelfPreviewEnvelope(false);
+    setViewMode('envelope');
+  }, []);
+
+  const handleCorruptedUrl = useCallback(() => {
+    setViewMode('corrupted');
+  }, []);
+
+  useEffect(() => {
+    void loadFullCatalog();
+    void import('../settings/draftStorage').then(({ loadSettingsFromIdb, loadDraftFromIdb }) => {
+      void loadSettingsFromIdb().then(setSettings);
+      if (extractHashState(window.location.hash).mode !== 'none') {
+        hydratedIdbRef.current = true;
+        return;
+      }
+      void loadDraftFromIdb().then((saved) => {
+        hydratedIdbRef.current = true;
+        if (
+          saved &&
+          saved.recipient === initialTemplate.recipient &&
+          saved.mood === initialTemplate.mood
+        ) {
+          setState(clampLetterState(saved));
+        }
+      });
+    });
+  }, [initialTemplate.recipient, initialTemplate.mood, loadFullCatalog]);
+
+  useEffect(() => {
+    if (!hydratedIdbRef.current || viewMode !== 'write') return;
+    const timer = setTimeout(() => {
+      void import('../settings/draftStorage').then(({ saveDraftToIdb }) => saveDraftToIdb(state));
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [state, viewMode]);
+
+  function selectRecipient(recipient: RecipientId): void {
+    void loadFullCatalog().then((list) => {
+      const tpl = findTemplateByRecipientAndMood(list, recipient, state.mood);
+      setState((prev) => ({ ...createStateFromTemplate(tpl), stamps: prev.stamps }));
+      setViewMode('write');
+    });
+  }
+
+  function selectMood(mood: MoodId): void {
+    void loadFullCatalog().then((list) => {
+      const tpl = findTemplateByRecipientAndMood(list, state.recipient, mood);
+      setState((prev) => ({ ...createStateFromTemplate(tpl), stamps: prev.stamps }));
+      setViewMode('write');
+    });
+  }
+
+  function pickRandomTemplate(): void {
+    void loadFullCatalog().then((list) => {
+      const pool = list.filter((t) => t.id !== state.templateId);
+      const picked = pool[Math.floor(Math.random() * pool.length)] ?? list[0];
+      if (picked) {
+        setState((prev) => ({ ...createStateFromTemplate(picked), stamps: prev.stamps }));
+        setViewMode('write');
+      }
+    });
+  }
+
+  function patchState(patch: Partial<LetterState>): void {
+    setState((prev) => ({ ...prev, ...patch }));
+  }
+
+  function updateStyle(patch: Partial<PaperStyle>): void {
+    setState((prev) => ({ ...prev, style: { ...prev.style, ...patch } }));
+  }
+
+  function addStamp(stampId: StampId): void {
+    const count = state.stamps.length;
+    const id = `s-${Date.now()}-${count}`;
+    const offset = (count % 4) * 0.08;
+    const nextStamp = {
+      id,
+      stampId,
+      x: Math.min(0.86, 0.72 - offset),
+      y: Math.min(0.82, 0.24 + offset),
+      scale: 1,
+      rotate: 0,
+    };
+    setState((prev) => ({ ...prev, stamps: [...prev.stamps.slice(0, 11), nextStamp] }));
+    setSelectedStampId(id);
+  }
+
+  function moveStamp(id: string, x: number, y: number): void {
+    setState((prev) => ({
+      ...prev,
+      stamps: prev.stamps.map((s) => (s.id === id ? { ...s, x, y } : s)),
+    }));
+  }
+
+  function scaleStamp(id: string, delta: number): void {
+    setState((prev) => ({
+      ...prev,
+      stamps: prev.stamps.map((s) =>
+        s.id === id ? { ...s, scale: Math.min(2, Math.max(0.5, Number((s.scale + delta).toFixed(2)))) } : s
+      ),
+    }));
+  }
+
+  function rotateStamp(id: string, delta: number): void {
+    setState((prev) => ({
+      ...prev,
+      stamps: prev.stamps.map((s) =>
+        s.id === id ? { ...s, rotate: Math.min(45, Math.max(-45, (s.rotate ?? 0) + delta)) } : s
+      ),
+    }));
+  }
+
+  function removeStamp(id: string): void {
+    setState((prev) => ({ ...prev, stamps: prev.stamps.filter((s) => s.id !== id) }));
+  }
+
+  function previewEnvelope(): void {
+    setIsSelfPreviewEnvelope(true);
+    setViewMode('envelope');
+  }
+
+  function finishEnvelopeOpen(): void {
+    setViewMode(isSelfPreviewEnvelope ? 'write' : 'received');
+    setIsSelfPreviewEnvelope(false);
+  }
+
+  function resetToWrite(): void {
+    if (typeof window !== 'undefined' && window.location.hash) {
+      window.history.replaceState(null, '', window.location.pathname);
+    }
+    setState(createStateFromTemplate(initialTemplate));
+    setSelectedStampId(null);
+    setIsSelfPreviewEnvelope(false);
+    setViewMode('write');
+    void import('../settings/draftStorage').then(({ clearDraftFromIdb }) => clearDraftFromIdb());
+  }
+
+  function updateSettings(patch: Partial<AppSettings>): void {
+    setSettings((prev) => {
+      const next = { ...prev, ...patch };
+      void import('../settings/draftStorage').then(({ saveSettingsToIdb }) => saveSettingsToIdb(next));
+      return next;
+    });
+  }
+
+  return {
+    state,
+    settings,
+    viewMode,
+    selectedStampId,
+    setSelectedStampId,
+    handleHydrateShared,
+    handleCorruptedUrl,
+    selectRecipient,
+    selectMood,
+    pickRandomTemplate,
+    patchState,
+    updateStyle,
+    addStamp,
+    moveStamp,
+    scaleStamp,
+    rotateStamp,
+    removeStamp,
+    previewEnvelope,
+    finishEnvelopeOpen,
+    resetToWrite,
+    updateSettings,
+  };
+}

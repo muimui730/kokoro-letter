@@ -1,0 +1,93 @@
+.letter-card--goldfoil {
+  border: 2px solid #c9a24e;
+  box-shadow: inset 0 0 0 5px var(--paper-bg), inset 0 0 0 7px #dfbe74, 0 14px 32px rgba(42, 30, 20, 0.12);
+}
+
+.letter-card--botanical {
+  border: 2px solid #96c4a4;
+  background-image:
+    radial-gradient(circle at 12% 10%, rgba(114, 184, 134, 0.16) 0, transparent 28%),
+    radial-gradient(circle at 88% 90%, rgba(114, 184, 134, 0.16) 0, transparent 30%);
+}
+
+.letter-card--polaroid {
+  border: 12px solid #ffffff;
+  border-bottom-width: 40px;
+  box-shadow: 0 14px 34px rgba(32, 24, 18, 0.16);
+}
+
+.letter-card--airmail {
+  border: 8px solid transparent;
+  background-image:
+    linear-gradient(var(--paper-bg), var(--paper-bg)),
+    repeating-linear-gradient(45deg, #d94a4a 0 14px, #ffffff 14px 24px, #3b78c4 24px 38px, #ffffff 38px 48px);
+  background-origin: padding-box, border-box;
+  background-clip: padding-box, border-box;
+}
+
+.letter-card--decor-corners::before,
+.letter-card--decor-corners::after {
+  content: '✦';
+  position: absolute;
+  color: var(--accent);
+  opacity: 0.65;
+  font-size: 16px;
+}
+.letter-card--decor-corners::before { top: 10px; left: 12px; }
+.letter-card--decor-corners::after { bottom: 10px; right: 12px; }
+
+.letter-card--decor-sparkles::before {
+  content: '✧  ✦  ✧';
+  position: absolute;
+  top: 8px;
+  right: 16px;
+  color: #d99e26;
+  font-size: 13px;
+  letter-spacing: 4px;
+}
+
+.letter-card--decor-dots {
+  outline: 4px dotted rgba(201, 91, 72, 0.35);
+  outline-offset: -12px;
+}
+
+.letter-card--vertical .letter-card__content {
+  writing-mode: vertical-rl;
+  text-orientation: mixed;
+  align-self: center;
+  max-height: 290px;
+  overflow-x: auto;
+  padding: 6px 4px;
+}
+
+.letter-card--vertical .letter-card__title {
+  margin: 0 0 0 14px;
+}
+
+.letter-card--vertical .letter-card__body {
+  margin-bottom: 0;
+}
+
+.letter-card__body {
+  line-height: var(--paper-line, 1.82);
+}
+
+.letter-card__ps {
+  margin: 10px 0 0;
+  font-size: 12px;
+  opacity: 0.85;
+  font-style: italic;
+}
+
+.closing-strip__actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.btn-random {
+  border: 1px solid var(--border); background: #fff; color: var(--ink);
+  border-radius: 999px; min-height: 44px; padding: 8px 14px; font-size: 13px; font-weight: 700; cursor: pointer;
+}
+.field-row--split { display: grid; grid-template-columns: 1fr 1.3fr; gap: 8px; }
+@media (max-width: 560px) { .field-row--split { grid-template-columns: 1fr; } }
+
+.recipe-list { display: flex; flex-direction: column; gap: 10px; max-height: 220px; overflow-y: auto; }
+.recipe-group__title { margin: 0 0 2px; font-size: 12px; font-weight: 800; color: var(--ink); }
+.recipe-group__hint { margin: 0 0 5px; font-size: 11px; color: var(--muted); }
+.env-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; border: 1px solid rgba(0, 0, 0, 0.2); }

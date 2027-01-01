@@ -1,0 +1,94 @@
+name: Build, Verify & Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build-and-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Bake master templates, sync dict & generate OGP
+        env:
+          NEON_DEV_READONLY_URL: ${{ secrets.NEON_DEV_READONLY_URL }}
+        run: npm run bake
+
+      - name: Build root bundle & run Playwright audit
+        run: |
+          npm run build
+          npx playwright install chromium
+          npx playwright test
+
+      - name: Build production GitHub Pages bundle
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        env:
+          VITE_BASE_PATH: /kokoro-letter/
+          VITE_SITE_URL: https://muimui730.github.io/kokoro-letter
+          VITE_GSC_VERIFICATION: ${{ vars.VITE_GSC_VERIFICATION }}
+        run: npm run build
+
+      - name: Verify production static artifacts
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        run: |
+          test -f dist/index.html
+          test -f dist/404.html
+          test -f dist/partner/index.html
+          test -f dist/friend/index.html
+          test -f dist/family/index.html
+          test -f dist/cheer/index.html
+          test -f dist/yoroshiku/index.html
+          test -f dist/sorry/index.html
+          test -f dist/anniversary/index.html
+          test -f dist/parents/index.html
+          test -f dist/work/index.html
+          test -f dist/sitemap.xml
+          test -f dist/robots.txt
+          test -f dist/ogp.png
+          find dist -name '*.br' | grep -q .
+          find dist -name '*.gz' | grep -q .
+
+      - name: Configure GitHub Pages
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy-pages:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    needs: build-and-audit
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,38 @@
+{
+  "name": "line-tegami",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "generate:ogp": "tsx scripts/generate-ogp.ts",
+    "bake": "tsx scripts/bake-templates.ts && tsx scripts/generate-ogp.ts",
+    "prerender": "tsx scripts/prerender-seo.ts",
+    "build": "tsc --noEmit && vite build && tsx scripts/prerender-seo.ts && tsx scripts/verify-build.ts",
+    "preview": "vite preview",
+    "test:e2e": "playwright test",
+    "optimize:svg": "svgo -f public -r",
+    "optimize:assets": "bash scripts/optimize-assets.sh"
+  },
+  "dependencies": {
+    "kuromoji": "^0.1.2",
+    "lz-string": "^1.5.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^26.6.12",
+    "@types/pg": "^8.23.1",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "pg": "^8.23.1",
+    "svgo": "^4.1.0",
+    "tsx": "^4.23.18",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vite-plugin-compression": "^0.5.1"
+  }
+}

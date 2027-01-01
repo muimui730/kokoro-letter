@@ -1,0 +1,22 @@
+kokoro-letter (LINE手紙) Open Source Licenses
+
+1. kuromoji (https://github.com/takuyaa/kuromoji.js)
+   License: Apache License 2.0
+   Copyright (c) 2014 Takuya Asano
+
+2. IPADic Morphological Dictionary
+   Copyright (c) 2000-2003 Nara Institute of Science and Technology (NAIST)
+   Copyright (c) 1995-2003 ICOT / ChaSen contributors
+   Distributed under the IPADic / NAIST-jdic permissive license terms.
+
+3. React / ReactDOM (https://react.dev)
+   License: MIT License
+   Copyright (c) Meta Platforms, Inc. and affiliates.
+
+4. lz-string (https://github.com/pieroxy/lz-string)
+   License: MIT License
+   Copyright (c) 2013 pieroxy
+
+5. zod (https://github.com/colinhacks/zod)
+   License: MIT License
+   Copyright (c) 2020 Colin McDonnell

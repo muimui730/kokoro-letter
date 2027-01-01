@@ -1,0 +1,171 @@
+.envelope-stage {
+  position: relative;
+  min-height: 416px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 28px 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: 0 12px 30px rgba(42, 30, 20, 0.06);
+  text-align: center;
+}
+
+.mute-fab {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  border: 1px solid var(--border);
+  background: #faf7f3;
+  border-radius: 999px;
+  min-height: 40px;
+  padding: 6px 14px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.envelope {
+  position: relative;
+  width: 248px;
+  height: 160px;
+  margin-bottom: 24px;
+  perspective: 960px;
+}
+
+.envelope__back {
+  position: absolute;
+  inset: 0;
+  background: #f2ded1;
+  border-radius: 12px;
+  box-shadow: 0 14px 28px rgba(80, 50, 35, 0.16);
+}
+
+.envelope__paper {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  top: 14px;
+  height: 132px;
+  background: #fffdfb;
+  border: 1px solid #e5d2c4;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  transition: transform 0.52s cubic-bezier(0.22, 1, 0.36, 1);
+  z-index: 2;
+}
+
+.envelope__paper-label {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: #6b4e3d;
+}
+
+.envelope__pocket {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(155deg, #f7e6db 50%, #ecd0bd 100%);
+  clip-path: polygon(0 28%, 50% 68%, 100% 28%, 100% 100%, 0 100%);
+  border-radius: 0 0 12px 12px;
+  z-index: 3;
+}
+
+.envelope__flap {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 94px;
+  background: #e8c0aa;
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+  transform-origin: top center;
+  transition: transform 0.48s cubic-bezier(0.22, 1, 0.36, 1);
+  z-index: 4;
+}
+
+.envelope__flap::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 56px;
+  width: 24px;
+  height: 24px;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #e55959, #b52d2d);
+  box-shadow: 0 2px 6px rgba(120, 20, 20, 0.3);
+}
+
+.envelope--sakura .envelope__back { background: #f6ced6; }
+.envelope--sakura .envelope__pocket { background: linear-gradient(155deg, #fbe2e7 50%, #f1bec9 100%); }
+.envelope--sakura .envelope__flap { background: #efb5c2; }
+
+.envelope--navy .envelope__back { background: #22304d; }
+.envelope--navy .envelope__pocket { background: linear-gradient(155deg, #2d3e61 50%, #1c2841 100%); }
+.envelope--navy .envelope__flap { background: #364970; }
+
+.envelope--sage .envelope__back { background: #bdd4c3; }
+.envelope--sage .envelope__pocket { background: linear-gradient(155deg, #d2e4d7 50%, #abc6b2 100%); }
+.envelope--sage .envelope__flap { background: #a8c5af; }
+
+.envelope--ivory .envelope__back { background: #ede4d5; }
+.envelope--ivory .envelope__pocket { background: linear-gradient(155deg, #f8f3eb 50%, #e4d9c7 100%); }
+.envelope--ivory .envelope__flap { background: #e1d4be; }
+
+.envelope--open .envelope__flap {
+  transform: rotateX(-175deg);
+  z-index: 1;
+}
+
+.envelope--open .envelope__paper {
+  transform: translateY(-50px);
+}
+
+.envelope-stage__title {
+  margin: 0 0 4px;
+  font-size: 20px;
+  font-weight: 800;
+}
+
+.envelope-stage__sub {
+  margin: 0 0 18px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.btn-open-envelope {
+  border: none;
+  background: var(--accent);
+  color: #ffffff;
+  border-radius: 999px;
+  min-height: 48px;
+  padding: 12px 28px;
+  font-size: 15px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 6px 16px rgba(196, 83, 62, 0.28);
+}
+
+.corrupted-card {
+  background: var(--surface);
+  border: 1px solid #fecaca;
+  border-radius: var(--radius);
+  padding: 28px 20px;
+  text-align: center;
+}
+
+.corrupted-card__title {
+  margin: 0 0 8px;
+  font-size: 18px;
+  color: #991b1b;
+}
+
+.corrupted-card__desc {
+  margin: 0 0 18px;
+  font-size: 14px;
+  color: var(--muted);
+}
