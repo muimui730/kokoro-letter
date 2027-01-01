@@ -49,7 +49,7 @@ export function ShareBar({ state, routePath }: ShareBarProps) {
   }
 
   async function handleSavePngQuick(): Promise<void> {
-    const { downloadLetterPng } = await import('../preview/renderLetterCanvas');
+    const { downloadLetterPng } = await import('../preview/pngExportService');
     await downloadLetterPng(state);
   }
 
@@ -101,3 +101,5 @@ export function ShareBar({ state, routePath }: ShareBarProps) {
     </div>
   );
 }
+
+export default ShareBar;

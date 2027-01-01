@@ -1,13 +1,5 @@
 import {
-  clampLetterState,
   createStateFromTemplate,
-  isEnvelopeColor,
-  isEnvelopeRitual,
-  isFontFamilyId,
-  isFrameDecor,
-  isMoodId,
-  isPaperShape,
-  normalizeRecipientId,
   type LetterState,
   type LetterTemplate,
   type MoodId,
@@ -15,6 +7,16 @@ import {
   type RecipientId,
   type StampInstance,
 } from './letter';
+import {
+  clampLetterState,
+  isEnvelopeColor,
+  isEnvelopeRitual,
+  isFontFamilyId,
+  isFrameDecor,
+  isMoodId,
+  isPaperShape,
+  normalizeRecipientId,
+} from './letterGuards';
 import { isStampId, type StampId } from './stamps';
 
 export interface CompactStyleDiff {

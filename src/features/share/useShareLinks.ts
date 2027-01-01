@@ -16,33 +16,17 @@ export interface ShareLinksState {
 }
 
 export function useShareLinks(state: LetterState, routePath: string): ShareLinksState {
-  const [origin, setOrigin] = useState<string>(DEFAULT_SITE_URL);
-  const [isMobile, setIsMobile] = useState<boolean>(false);
-  const [payload, setPayload] = useState<string>(() => state.initialHash ?? '');
+  const [origin, setOrigin] = useState(DEFAULT_SITE_URL);
+  const [isMobile, setIsMobile] = useState(false);
+  const [payload, setPayload] = useState(() => state.initialHash ?? '');
   const workerRef = useRef<Worker | null>(null);
   const seqRef = useRef(0);
 
   useEffect(() => {
-    if (typeof window !== 'undefined' && window.location.origin) {
-      setOrigin(window.location.origin);
-    }
-    if (typeof navigator !== 'undefined') {
-      setIsMobile(/Android|iPhone|iPad|iPod/i.test(navigator.userAgent));
-    }
-    if (typeof Worker === 'undefined') {
-      return;
-    }
-    const worker = new Worker(new URL('./share.worker.ts', import.meta.url), {
-      type: 'module',
-    });
-    workerRef.current = worker;
-    worker.onmessage = (event: MessageEvent<{ id: number; payload: string }>) => {
-      if (event.data.id === seqRef.current) {
-        setPayload(event.data.payload);
-      }
-    };
+    if (window.location.origin) setOrigin(window.location.origin);
+    setIsMobile(/Android|iPhone|iPad|iPod/i.test(navigator.userAgent));
     return () => {
-      worker.terminate();
+      workerRef.current?.terminate();
       workerRef.current = null;
     };
   }, []);
@@ -50,9 +34,17 @@ export function useShareLinks(state: LetterState, routePath: string): ShareLinks
   useEffect(() => {
     if (state.initialHash) {
       setPayload(state.initialHash);
+      return;
     }
     const nextId = seqRef.current + 1;
     seqRef.current = nextId;
+    if (!workerRef.current && typeof Worker !== 'undefined') {
+      const worker = new Worker(new URL('./share.worker.ts', import.meta.url), { type: 'module' });
+      worker.onmessage = (event: MessageEvent<{ id: number; payload: string }>) => {
+        if (event.data.id === seqRef.current) setPayload(event.data.payload);
+      };
+      workerRef.current = worker;
+    }
     if (workerRef.current) {
       workerRef.current.postMessage({ id: nextId, state });
       return;

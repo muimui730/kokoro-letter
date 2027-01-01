@@ -1,16 +1,12 @@
+import { lazy, Suspense } from 'react';
 import { MOODS, RECIPIENTS, type MoodId, type RecipientId } from '../../core/letter';
 
-const QUICK_CLOSING_CHIPS: Record<RecipientId, readonly string[]> = {
-  partner: ['これからもずっと、隣で笑い合おうね。', 'お返しは気にせず、ゆっくり休んでね。'],
-  friend: ['また近いうちにゆっくりごはん行こうね！', '返信は落ち着いたタイミングで大丈夫だよ！'],
-  family: ['また近いうちに顔を見せてゆっくり話そうね。', 'これからも健康で笑顔の毎日になりますように。'],
-  bestfriend: ['君ならきっと大丈夫！ずっと応援しているよ！', 'お返事はいらないよ！気持ちだけ受け取ってね。'],
-  colleague: ['今後とも変わらぬご指導のほど、よろしくお願いいたします。', 'お忙しい折、どうぞご自愛ください。'],
-};
+const ClosingChips = lazy(() => import('./ClosingChips'));
 
 interface QuickControlsProps {
   recipient: RecipientId;
   mood: MoodId;
+  hydrated: boolean;
   onSelectRecipient: (recipient: RecipientId) => void;
   onSelectMood: (mood: MoodId) => void;
   onAppendClosing: (phrase: string) => void;
@@ -21,14 +17,13 @@ interface QuickControlsProps {
 export function QuickControls({
   recipient,
   mood,
+  hydrated,
   onSelectRecipient,
   onSelectMood,
   onAppendClosing,
   onPickRandom,
   onOpenCustomize,
 }: QuickControlsProps) {
-  const closings = QUICK_CLOSING_CHIPS[recipient] ?? QUICK_CLOSING_CHIPS.partner;
-
   return (
     <div className="quick-controls">
       <div className="control-row">
@@ -71,35 +66,19 @@ export function QuickControls({
       </div>
 
       <div className="closing-strip">
-        <div className="closing-strip__chips" aria-label="結びの一言を追記">
-          <span className="closing-strip__label">結び追記:</span>
-          {closings.map((phrase) => (
-            <button
-              key={phrase}
-              type="button"
-              className="closing-chip"
-              onClick={() => onAppendClosing(phrase)}
-            >
-              + {phrase}
-            </button>
-          ))}
-        </div>
+        {hydrated ? (
+          <Suspense fallback={<div className="closing-strip__chips" aria-hidden="true" />}>
+            <ClosingChips recipient={recipient} onAppendClosing={onAppendClosing} />
+          </Suspense>
+        ) : (
+          <div className="closing-strip__chips" aria-hidden="true" />
+        )}
 
         <div className="closing-strip__actions">
-          <button
-            type="button"
-            className="btn-random"
-            data-testid="random-template"
-            onClick={onPickRandom}
-          >
+          <button type="button" className="btn-random" data-testid="random-template" onClick={onPickRandom}>
             おまかせ
           </button>
-          <button
-            type="button"
-            className="btn-customize"
-            data-testid="open-customize"
-            onClick={onOpenCustomize}
-          >
+          <button type="button" className="btn-customize" data-testid="open-customize" onClick={onOpenCustomize}>
             デザイン・スタンプ
           </button>
         </div>

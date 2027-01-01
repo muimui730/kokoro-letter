@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import type { PaperStyle, StampInstance } from '../../core/letter';
-import type { StampId } from '../../core/stamps';
 import { PaperTab } from './PaperTab';
 import { StampsTab } from './StampsTab';
 import { TextTab } from './TextTab';
@@ -10,11 +9,8 @@ interface CustomizeSheetProps {
   stamps: readonly StampInstance[];
   selectedStampId: string | null;
   onUpdateStyle: (patch: Partial<PaperStyle>) => void;
-  onAddStamp: (stampId: StampId) => void;
   onSelectStamp: (id: string | null) => void;
-  onScaleStamp: (id: string, delta: number) => void;
-  onRotateStamp: (id: string, delta: number) => void;
-  onRemoveStamp: (id: string) => void;
+  onUpdateStamps: (updater: (prev: readonly StampInstance[]) => StampInstance[]) => void;
   onClose: () => void;
 }
 
@@ -28,11 +24,8 @@ export function CustomizeSheet({
   stamps,
   selectedStampId,
   onUpdateStyle,
-  onAddStamp,
   onSelectStamp,
-  onScaleStamp,
-  onRotateStamp,
-  onRemoveStamp,
+  onUpdateStamps,
   onClose,
 }: CustomizeSheetProps) {
   const [tab, setTab] = useState<'paper' | 'text' | 'stamps'>('paper');
@@ -41,9 +34,7 @@ export function CustomizeSheet({
 
   useEffect(() => {
     const el = dialogRef.current;
-    if (el && !el.open) {
-      el.showModal();
-    }
+    if (el && !el.open) el.showModal();
   }, []);
 
   return (
@@ -52,17 +43,12 @@ export function CustomizeSheet({
       className="bottom-sheet-dialog"
       aria-label="デザイン・スタンプ設定"
       data-testid="customize-sheet"
-      onCancel={(e) => {
-        e.preventDefault();
-        onClose();
-      }}
+      onCancel={(e) => { e.preventDefault(); onClose(); }}
       onPointerDown={(e) => {
         pressedOutsideRef.current = dialogRef.current ? isOutsideRect(e, dialogRef.current) : false;
       }}
       onPointerUp={(e) => {
-        if (pressedOutsideRef.current && dialogRef.current && isOutsideRect(e, dialogRef.current)) {
-          onClose();
-        }
+        if (pressedOutsideRef.current && dialogRef.current && isOutsideRect(e, dialogRef.current)) onClose();
       }}
     >
       <div className="bottom-sheet">
@@ -83,12 +69,7 @@ export function CustomizeSheet({
               </button>
             ))}
           </div>
-          <button
-            type="button"
-            className="sheet-close"
-            data-testid="close-customize"
-            onClick={onClose}
-          >
+          <button type="button" className="sheet-close" data-testid="close-customize" onClick={onClose}>
             完了
           </button>
         </header>
@@ -100,11 +81,8 @@ export function CustomizeSheet({
             <StampsTab
               stamps={stamps}
               selectedStampId={selectedStampId}
-              onAddStamp={onAddStamp}
               onSelectStamp={onSelectStamp}
-              onScaleStamp={onScaleStamp}
-              onRotateStamp={onRotateStamp}
-              onRemoveStamp={onRemoveStamp}
+              onUpdateStamps={onUpdateStamps}
             />
           )}
         </div>

@@ -1,16 +1,18 @@
-import { lazy, Suspense, useCallback, useState } from 'react';
-import { FALLBACK_ROUTE, FALLBACK_TEMPLATE } from './core/defaultRoute';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { withBase } from './core/basePath';
+import { FALLBACK_ROUTE, FALLBACK_TEMPLATE } from './core/defaultRoute';
 import { appendPhraseToBody, type LetterState, type LetterTemplate } from './core/letter';
 import type { SeoRouteMeta } from './core/seoRoutes';
 import { QuickControls } from './features/instant-editor/QuickControls';
-import { EditorPanel } from './features/instant-editor/EditorPanel';
 import { useLetterStudio } from './features/instant-editor/useLetterStudio';
 import { LetterCanvas } from './features/preview/LetterCanvas';
-import { ShareBar } from './features/share/ShareBar';
 import { useRouteSeo } from './features/seo/useRouteSeo';
-import { ReceivedBanner } from './features/settings/ReceivedBanner';
 
+const ShareBar = lazy(() => import('./features/share/ShareBar'));
+const EditorPanel = lazy(() => import('./features/instant-editor/EditorPanel'));
+const ReceivedBanner = lazy(() =>
+  import('./features/settings/ReceivedBanner').then((m) => ({ default: m.ReceivedBanner }))
+);
 const CustomizeSheet = lazy(() => import('./features/instant-editor/CustomizeSheet'));
 const SettingsModal = lazy(() => import('./features/settings/SettingsModal'));
 const EnvelopeOverlay = lazy(() =>
@@ -31,17 +33,14 @@ export function App({
 }: AppProps) {
   const [customizeOpen, setCustomizeOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
-
+  const [hydrated, setHydrated] = useState(false);
+  useEffect(() => { setHydrated(true); }, []);
   const studio = useLetterStudio(initialTemplate);
 
   const onHydrateShared = useCallback(
-    (shared: LetterState) => {
-      setCustomizeOpen(false);
-      studio.handleHydrateShared(shared);
-    },
+    (shared: LetterState) => { setCustomizeOpen(false); studio.handleHydrateShared(shared); },
     [studio.handleHydrateShared]
   );
-
   const onCorruptedUrl = useCallback(() => {
     setCustomizeOpen(false);
     studio.handleCorruptedUrl();
@@ -61,46 +60,29 @@ export function App({
             </span>
           </div>
           <div className="hero__tools">
-            <button
-              type="button"
-              className="btn-hero-demo"
-              data-testid="hero-demo-envelope"
-              onClick={studio.previewEnvelope}
-            >
+            <button type="button" className="btn-hero-demo" data-testid="hero-demo-envelope" onClick={studio.previewEnvelope}>
               封筒を開いて体験
             </button>
             <button
-              type="button"
-              className="icon-btn"
-              aria-label="効果音ミュート切替"
+              type="button" className="icon-btn" aria-label="効果音ミュート切替"
               aria-pressed={!studio.settings.soundEnabled}
               onClick={() => studio.updateSettings({ soundEnabled: !studio.settings.soundEnabled })}
             >
               {studio.settings.soundEnabled ? '🔊' : '🔇'}
             </button>
-            <button
-              type="button"
-              className="icon-btn"
-              aria-label="基本設定"
-              data-testid="open-settings"
-              onClick={() => setSettingsOpen(true)}
-            >
+            <button type="button" className="icon-btn" aria-label="基本設定" data-testid="open-settings" onClick={() => setSettingsOpen(true)}>
               ⚙
             </button>
           </div>
         </div>
         <h1 className="hero__title">{initialRoute.h1}</h1>
         <p className="hero__lead">{initialRoute.lead}</p>
-        <p className="hero__trust" aria-label="安心ポイント">
-          登録不要 · 有効期限なし · 広告ゼロ · 外部AI送信なし
-        </p>
+        <p className="hero__trust" aria-label="安心ポイント">登録不要 · 有効期限なし · 広告ゼロ · 外部AI送信なし</p>
       </header>
 
       <main className="workspace">
         {studio.viewMode === 'corrupted' && (
-          <Suspense fallback={null}>
-            <CorruptedUrlView onStartNew={studio.resetToWrite} />
-          </Suspense>
+          <Suspense fallback={null}><CorruptedUrlView onStartNew={studio.resetToWrite} /></Suspense>
         )}
 
         {studio.viewMode === 'envelope' && (
@@ -110,9 +92,7 @@ export function App({
               envelopeColor={studio.state.style.envelopeColor}
               ritual={studio.state.style.envelopeRitual}
               muted={!studio.settings.soundEnabled}
-              onToggleMute={() =>
-                studio.updateSettings({ soundEnabled: !studio.settings.soundEnabled })
-              }
+              onToggleMute={() => studio.updateSettings({ soundEnabled: !studio.settings.soundEnabled })}
               onOpened={studio.finishEnvelopeOpen}
             />
           </Suspense>
@@ -120,21 +100,20 @@ export function App({
 
         {(studio.viewMode === 'write' || studio.viewMode === 'received') && (
           <>
-            <ReceivedBanner
-              visible={studio.viewMode === 'received'}
-              onQuickReply={studio.startQuickReply}
-              onReset={studio.resetToWrite}
-            />
+            {studio.viewMode === 'received' && (
+              <Suspense fallback={null}>
+                <ReceivedBanner visible onQuickReply={studio.startQuickReply} onReset={studio.resetToWrite} />
+              </Suspense>
+            )}
 
             {studio.viewMode === 'write' && (
               <QuickControls
                 recipient={studio.state.recipient}
                 mood={studio.state.mood}
+                hydrated={hydrated}
                 onSelectRecipient={studio.selectRecipient}
                 onSelectMood={studio.selectMood}
-                onAppendClosing={(phrase) =>
-                  studio.patchState({ body: appendPhraseToBody(studio.state.body, phrase, 'end') })
-                }
+                onAppendClosing={(phrase) => studio.patchState({ body: appendPhraseToBody(studio.state.body, phrase, 'end') })}
                 onPickRandom={studio.pickRandomTemplate}
                 onOpenCustomize={() => setCustomizeOpen(true)}
               />
@@ -145,33 +124,38 @@ export function App({
                 <LetterCanvas
                   state={studio.state}
                   readOnly={studio.viewMode === 'received'}
+                  hydrated={hydrated}
                   selectedStampId={studio.selectedStampId}
                   onSelectStamp={studio.setSelectedStampId}
-                  onMoveStamp={studio.moveStamp}
-                  onScaleStamp={studio.scaleStamp}
-                  onRotateStamp={studio.rotateStamp}
-                  onRemoveStamp={studio.removeStamp}
+                  onUpdateStamps={studio.updateStamps}
                   onPreviewEnvelope={studio.previewEnvelope}
                 />
-                <ShareBar state={studio.state} routePath={withBase('/')} />
+                {hydrated ? (
+                  <Suspense fallback={<div className="share-bar share-bar--placeholder" aria-busy="true" />}>
+                    <ShareBar state={studio.state} routePath={withBase('/')} />
+                  </Suspense>
+                ) : (
+                  <div className="share-bar share-bar--placeholder" aria-hidden="true" />
+                )}
               </div>
 
               {studio.viewMode === 'write' && (
                 <div className="workspace__secondary">
-                  <EditorPanel
-                    state={studio.state}
-                    proofreadEnabled={studio.settings.proofreadEnabled}
-                    checkToneConsistency={studio.settings.checkToneConsistency}
-                    canUndo={studio.canUndo}
-                    onPatch={studio.patchState}
-                    onFixContrast={(textColor) => studio.updateStyle({ textColor })}
-                    onInsertPhrase={(phrase, pos) =>
-                      studio.patchState({ body: appendPhraseToBody(studio.state.body, phrase, pos) })
-                    }
-                    onApplyPreset={studio.applyLetterPreset}
-                    onUndo={studio.undoLetterEdit}
-                    onResetDraft={studio.resetToWrite}
-                  />
+                  {hydrated ? (
+                    <Suspense fallback={<section className="editor-panel editor-panel--placeholder" aria-busy="true" />}>
+                      <EditorPanel
+                        state={studio.state}
+                        proofreadEnabled={studio.settings.proofreadEnabled}
+                        checkToneConsistency={studio.settings.checkToneConsistency}
+                        onPatch={studio.patchState}
+                        onUpdateStyle={studio.updateStyle}
+                        onInsertPhrase={(phrase, pos) => studio.patchState({ body: appendPhraseToBody(studio.state.body, phrase, pos) })}
+                        onResetDraft={studio.resetToWrite}
+                      />
+                    </Suspense>
+                  ) : (
+                    <section className="editor-panel editor-panel--placeholder" aria-hidden="true" />
+                  )}
                 </div>
               )}
             </div>
@@ -186,11 +170,8 @@ export function App({
             stamps={studio.state.stamps}
             selectedStampId={studio.selectedStampId}
             onUpdateStyle={studio.updateStyle}
-            onAddStamp={studio.addStamp}
             onSelectStamp={studio.setSelectedStampId}
-            onScaleStamp={studio.scaleStamp}
-            onRotateStamp={studio.rotateStamp}
-            onRemoveStamp={studio.removeStamp}
+            onUpdateStamps={studio.updateStamps}
             onClose={() => setCustomizeOpen(false)}
           />
         </Suspense>

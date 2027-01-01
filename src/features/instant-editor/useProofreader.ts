@@ -4,6 +4,7 @@ import type { ProofreadIssue } from '../../core/proofreadTypes';
 interface UseProofreaderOptions {
   text: string;
   enabled: boolean;
+  activated: boolean;
   checkToneConsistency: boolean;
   isComposing: boolean;
 }
@@ -11,6 +12,7 @@ interface UseProofreaderOptions {
 export function useProofreader({
   text,
   enabled,
+  activated,
   checkToneConsistency,
   isComposing,
 }: UseProofreaderOptions): { issues: ProofreadIssue[]; analyzerReady: boolean } {
@@ -20,7 +22,7 @@ export function useProofreader({
   const seqRef = useRef(0);
 
   useEffect(() => {
-    if (!enabled || typeof Worker === 'undefined') {
+    if (!enabled || !activated || typeof Worker === 'undefined') {
       return;
     }
     const worker = new Worker(new URL('../../core/proofreader.worker.ts', import.meta.url), {
@@ -38,11 +40,12 @@ export function useProofreader({
     return () => {
       worker.terminate();
       workerRef.current = null;
+      setAnalyzerReady(false);
     };
-  }, [enabled]);
+  }, [enabled, activated]);
 
   useEffect(() => {
-    if (!enabled) {
+    if (!enabled || !activated) {
       setIssues([]);
       return;
     }
@@ -66,7 +69,7 @@ export function useProofreader({
     }, 300);
 
     return () => clearTimeout(timer);
-  }, [text, enabled, checkToneConsistency, isComposing]);
+  }, [text, enabled, activated, checkToneConsistency, isComposing]);
 
   return { issues, analyzerReady };
 }

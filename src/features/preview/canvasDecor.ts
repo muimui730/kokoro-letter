@@ -1,26 +1,79 @@
 import type { LetterState } from '../../core/letter';
 import { getStampDef } from '../../core/stamps';
+import { SHAPE_TOKENS, THEME_TOKENS } from '../../core/themeTokens';
+
+export type Canvas2DContext = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
+
+function drawSparkle(ctx: Canvas2DContext, cx: number, cy: number, r: number): void {
+  ctx.beginPath();
+  ctx.moveTo(cx, cy - r);
+  ctx.quadraticCurveTo(cx, cy, cx + r, cy);
+  ctx.quadraticCurveTo(cx, cy, cx, cy + r);
+  ctx.quadraticCurveTo(cx, cy, cx - r, cy);
+  ctx.quadraticCurveTo(cx, cy, cx, cy - r);
+  ctx.fill();
+}
 
 export function drawShapeDecorations(
-  ctx: CanvasRenderingContext2D,
+  ctx: Canvas2DContext,
   state: LetterState,
   w: number,
-  h: number
+  h: number,
+  bodyLineYs?: readonly number[]
 ): void {
   const { shape, textColor, frameDecor } = state.style;
   ctx.save();
-  ctx.strokeStyle = shape === 'ribbon' ? '#D96B82' : shape === 'goldfoil' ? '#C9A24E' : `${textColor}33`;
-  ctx.lineWidth = shape === 'ribbon' ? 14 : shape === 'goldfoil' ? 6 : 4;
-  ctx.strokeRect(40, 40, w - 80, h - 80);
+
+  if (shape === 'polaroid') {
+    ctx.fillStyle = SHAPE_TOKENS.polaroidFrame;
+    ctx.fillRect(0, 0, w, 36);
+    ctx.fillRect(0, 0, 36, h);
+    ctx.fillRect(w - 36, 0, 36, h);
+    ctx.fillRect(0, h - 148, w, 148);
+  } else if (shape === 'airmail') {
+    const colors = SHAPE_TOKENS.airmailColors;
+    const step = 42;
+    for (let i = 0; i * step < w - 60; i += 1) {
+      ctx.fillStyle = colors[i % colors.length];
+      ctx.fillRect(34 + i * step, 26, 28, 12);
+      ctx.fillRect(34 + i * step, h - 38, 28, 12);
+    }
+    for (let j = 0; j * step < h - 80; j += 1) {
+      ctx.fillStyle = colors[(j + 1) % colors.length];
+      ctx.fillRect(26, 44 + j * step, 12, 28);
+      ctx.fillRect(w - 38, 44 + j * step, 12, 28);
+    }
+  } else {
+    ctx.strokeStyle =
+      shape === 'ribbon'
+        ? SHAPE_TOKENS.ribbonBorder
+        : shape === 'goldfoil'
+          ? SHAPE_TOKENS.goldfoilOuter
+          : shape === 'kintsugi'
+            ? SHAPE_TOKENS.kintsugiBorder
+            : shape === 'botanical'
+              ? SHAPE_TOKENS.botanicalBorder
+              : `${textColor}33`;
+    ctx.lineWidth = shape === 'ribbon' ? 16 : shape === 'goldfoil' || shape === 'kintsugi' ? 6 : 4;
+    ctx.strokeRect(40, 40, w - 80, h - 80);
+  }
 
   if (shape === 'goldfoil') {
-    ctx.strokeStyle = '#E0BF73';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(56, 56, w - 112, h - 112);
+    ctx.strokeStyle = SHAPE_TOKENS.goldfoilInner;
+    ctx.lineWidth = 3;
+    ctx.strokeRect(58, 58, w - 116, h - 116);
   } else if (shape === 'lined') {
     ctx.strokeStyle = `${textColor}22`;
     ctx.lineWidth = 2;
-    for (let y = 320; y < h - 220; y += 64) {
+    const ys =
+      bodyLineYs && bodyLineYs.length > 0
+        ? bodyLineYs.map((y) => y + 12)
+        : Array.from(
+            { length: Math.max(0, Math.floor((h - THEME_TOKENS.padBottom - 320) / 64)) },
+            (_, i) => 320 + i * 64
+          );
+    for (const y of ys) {
+      if (y > h - THEME_TOKENS.padBottom + 16) break;
       ctx.beginPath();
       ctx.moveTo(84, y);
       ctx.lineTo(w - 84, y);
@@ -29,7 +82,7 @@ export function drawShapeDecorations(
   } else if (shape === 'washi') {
     ctx.strokeStyle = `${textColor}14`;
     ctx.lineWidth = 2;
-    for (let i = 0; i < 40; i += 1) {
+    for (let i = 0; i < 48; i += 1) {
       const x = ((i * 197) % (w - 160)) + 80;
       const y = ((i * 313) % (h - 160)) + 80;
       ctx.beginPath();
@@ -38,26 +91,16 @@ export function drawShapeDecorations(
       ctx.stroke();
     }
   } else if (shape === 'ribbon') {
-    ctx.fillStyle = '#E85A71';
-    ctx.fillRect(w / 2 - 48, 22, 96, 36);
+    ctx.fillStyle = SHAPE_TOKENS.ribbonTab;
+    ctx.fillRect(w / 2 - 54, 22, 108, 36);
   } else if (shape === 'botanical') {
-    ctx.fillStyle = '#57B87933';
+    ctx.fillStyle = SHAPE_TOKENS.botanicalAccent;
     ctx.beginPath();
-    ctx.arc(88, 88, 28, 0, Math.PI * 2);
-    ctx.arc(w - 88, h - 88, 32, 0, Math.PI * 2);
+    ctx.arc(92, 92, 42, 0, Math.PI * 2);
+    ctx.arc(w - 92, h - 92, 48, 0, Math.PI * 2);
     ctx.fill();
-  } else if (shape === 'polaroid') {
-    ctx.fillStyle = '#FFFFFF';
-    ctx.fillRect(28, h - 150, w - 56, 122);
-  } else if (shape === 'airmail') {
-    const colors = ['#D94A4A', '#FFFFFF', '#3B78C4'];
-    for (let i = 0; i < 24; i += 1) {
-      ctx.fillStyle = colors[i % 3];
-      ctx.fillRect(40 + i * 42, 34, 28, 10);
-      ctx.fillRect(40 + i * 42, h - 44, 28, 10);
-    }
   } else if (shape === 'kintsugi') {
-    ctx.strokeStyle = 'rgba(201, 162, 78, 0.55)';
+    ctx.strokeStyle = SHAPE_TOKENS.kintsugiLine;
     ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.moveTo(60, h * 0.28);
@@ -68,29 +111,64 @@ export function drawShapeDecorations(
   }
 
   if (frameDecor === 'corners') {
-    ctx.strokeStyle = '#C4533E';
+    ctx.strokeStyle = SHAPE_TOKENS.cornerAccent;
     ctx.lineWidth = 5;
-    for (const [cx, cy, dx, dy] of [[68, 68, 36, 36], [w - 68, 68, -36, 36], [68, h - 68, 36, -36], [w - 68, h - 68, -36, -36]]) {
+    for (const [cx, cy, dx, dy] of [
+      [68, 68, 36, 36],
+      [w - 68, 68, -36, 36],
+      [68, h - 68, 36, -36],
+      [w - 68, h - 68, -36, -36],
+    ]) {
       ctx.beginPath();
       ctx.moveTo(cx + dx, cy);
       ctx.lineTo(cx, cy);
       ctx.lineTo(cx, cy + dy);
       ctx.stroke();
     }
-  } else if (frameDecor === 'sparkles' || frameDecor === 'dots') {
-    ctx.fillStyle = frameDecor === 'sparkles' ? '#EAB308' : '#D97777';
-    for (let i = 0; i < 14; i += 1) {
+  } else if (frameDecor === 'sparkles') {
+    ctx.fillStyle = SHAPE_TOKENS.sparkleColor;
+    drawSparkle(ctx, w - 168, 76, 12);
+    drawSparkle(ctx, w - 126, 76, 16);
+    drawSparkle(ctx, w - 84, 76, 12);
+    drawSparkle(ctx, 88, h - 76, 12);
+  } else if (frameDecor === 'dots') {
+    ctx.fillStyle = SHAPE_TOKENS.dotsColor;
+    for (let x = 84; x <= w - 84; x += 48) {
       ctx.beginPath();
-      ctx.arc(90 + i * 70, 62, 5, 0, Math.PI * 2);
-      ctx.arc(90 + i * 70, h - 62, 5, 0, Math.PI * 2);
+      ctx.arc(x, 62, 5, 0, Math.PI * 2);
+      ctx.arc(x, h - 62, 5, 0, Math.PI * 2);
       ctx.fill();
     }
   }
   ctx.restore();
 }
 
+export function drawSealStamp(
+  ctx: Canvas2DContext,
+  stampText: string,
+  fontStack: string,
+  w: number,
+  h: number
+): void {
+  const cx = w - 130;
+  const cy = h - 120;
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate((THEME_TOKENS.sealRotateDeg * Math.PI) / 180);
+  ctx.globalAlpha = 1;
+  ctx.strokeStyle = THEME_TOKENS.sealColor;
+  ctx.lineWidth = 5;
+  ctx.strokeRect(-46, -46, 92, 92);
+  ctx.fillStyle = THEME_TOKENS.sealColor;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = `700 28px ${fontStack}`;
+  ctx.fillText((stampText || '感謝').slice(0, 2), 0, 2);
+  ctx.restore();
+}
+
 export function drawCanvasStamps(
-  ctx: CanvasRenderingContext2D,
+  ctx: Canvas2DContext,
   state: LetterState,
   w: number,
   h: number

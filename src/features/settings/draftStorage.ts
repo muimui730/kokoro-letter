@@ -1,4 +1,5 @@
-import type { LetterState } from '../../core/letter';
+import type { LetterState, MoodId, RecipientId } from '../../core/letter';
+import { clampLetterState } from '../../core/letterGuards';
 
 const DB_NAME = 'kokoro-letter-db';
 const STORE_NAME = 'kv';
@@ -85,4 +86,19 @@ export async function loadSettingsFromIdb(): Promise<AppSettings> {
 
 export async function saveSettingsToIdb(settings: AppSettings): Promise<void> {
   await idbSet(SETTINGS_KEY, settings);
+}
+
+export async function hydrateStudioFromIdb(
+  recipient: RecipientId,
+  mood: MoodId,
+  hasHash: boolean
+): Promise<{ settings: AppSettings; draft: LetterState | null }> {
+  const settings = await loadSettingsFromIdb();
+  if (hasHash) return { settings, draft: null };
+  const saved = await loadDraftFromIdb();
+  const draft =
+    saved && saved.recipient === recipient && saved.mood === mood
+      ? clampLetterState(saved)
+      : null;
+  return { settings, draft };
 }

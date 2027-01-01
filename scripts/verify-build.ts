@@ -1,9 +1,11 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
-const MAX_INITIAL_JS_GZIP_BYTES = 80 * 1024;
+const MAX_INITIAL_JS_GZIP_BYTES = 72 * 1024;
+const MAX_SOURCE_LOC = 300;
 const FORBIDDEN_PATTERNS = ['NEON_DEV_READONLY_URL', 'postgres://', 'postgresql://'];
 const TEXT_EXT_RE = /\.(html|js|css|json|xml|txt|svg)$/i;
+const SOURCE_EXT_RE = /\.(ts|tsx|css)$/i;
 
 async function collectFiles(dir: string): Promise<string[]> {
   const entries = await fs.readdir(dir, { withFileTypes: true });
@@ -42,8 +44,27 @@ async function verifyBundleSize(distDir: string): Promise<void> {
 
   if (gzStat.size > MAX_INITIAL_JS_GZIP_BYTES) {
     throw new Error(
-      `Initial JS gzip size ${gzStat.size} bytes exceeds limit ${MAX_INITIAL_JS_GZIP_BYTES} bytes (80KB)`
+      `Initial JS gzip size ${gzStat.size} bytes exceeds limit ${MAX_INITIAL_JS_GZIP_BYTES} bytes (72KB)`
     );
+  }
+}
+
+async function verifySourceLocLimits(rootDir: string): Promise<void> {
+  const dirs = ['src', 'scripts'].map((d) => path.join(rootDir, d));
+  const violations: string[] = [];
+  for (const dir of dirs) {
+    const files = await collectFiles(dir);
+    for (const file of files) {
+      if (!SOURCE_EXT_RE.test(file)) continue;
+      const content = await fs.readFile(file, 'utf-8');
+      const loc = content.length === 0 ? 0 : content.replace(/\r?\n$/, '').split(/\r?\n/).length;
+      if (loc > MAX_SOURCE_LOC) {
+        violations.push(`${path.relative(rootDir, file)} (${loc} LOC > ${MAX_SOURCE_LOC})`);
+      }
+    }
+  }
+  if (violations.length > 0) {
+    throw new Error(`Source LOC limit exceeded:\n- ${violations.join('\n- ')}`);
   }
 }
 
@@ -86,8 +107,10 @@ async function scanSecrets(files: readonly string[]): Promise<void> {
 }
 
 async function main(): Promise<void> {
-  const distDir = path.resolve(process.cwd(), 'dist');
+  const rootDir = process.cwd();
+  const distDir = path.resolve(rootDir, 'dist');
   const allFiles = await collectFiles(distDir);
+  await verifySourceLocLimits(rootDir);
   await verifyRequiredOutputs(distDir);
   await verifyBundleSize(distDir);
   await scanSecrets(allFiles);

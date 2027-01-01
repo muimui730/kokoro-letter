@@ -17,6 +17,10 @@ export default defineConfig({
       deleteOriginFile: false,
     }) as PluginOption,
   ],
+  build: {
+    target: 'es2022',
+    modulePreload: { polyfill: false },
+  },
   worker: {
     format: 'es',
   },

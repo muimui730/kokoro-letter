@@ -1,22 +1,15 @@
 import * as lzModule from 'lz-string';
-import {
-  clampLetterState,
-  createStateFromTemplate,
-  isEnvelopeColor,
-  isEnvelopeRitual,
-  isFontFamilyId,
-  isFrameDecor,
-  isMoodId,
-  isPaperShape,
-  isThemeId,
-  normalizeRecipientId,
-  type LetterState,
-  type LetterTemplate,
-  type StampInstance,
-  type ThemeId,
-} from './letter';
+import { createStateFromTemplate, type LetterState, type LetterTemplate } from './letter';
+import { clampLetterState } from './letterGuards';
 import { applyTemplateDelta, buildTemplateDelta } from './serializerDelta';
-import { isStampId } from './stamps';
+import {
+  decodeLegacyTokenToState,
+  deserializeV2Payload,
+  serializeV2Payload,
+} from './serializerLegacy';
+import { extractHashState } from './shareUrl';
+
+export { decodeLegacyTokenToState };
 
 const lz: typeof lzModule =
   typeof lzModule.compressToEncodedURIComponent === 'function'
@@ -24,21 +17,6 @@ const lz: typeof lzModule =
     : (lzModule as unknown as { default: typeof lzModule }).default;
 
 export const URL_MAX_RECOMMENDED_LENGTH = 2000;
-
-interface CompactPayload {
-  v: 2;
-  tid: string;
-  r: string;
-  m: string;
-  to: string;
-  t: string;
-  b: string;
-  fr: string;
-  ps?: string;
-  st: string;
-  sty: (string | number)[];
-  sps: (string | number)[][];
-}
 
 export type DeserializeResult =
   | { ok: true; state: LetterState }
@@ -70,41 +48,7 @@ export function serializeLetterState(
     return `${deltaCompressed}.${fnv1a32Hex(deltaCompressed)}`;
   }
 
-  const compact: CompactPayload = {
-    v: 2,
-    tid: safe.templateId,
-    r: safe.recipient,
-    m: safe.mood,
-    to: safe.toName,
-    t: safe.title,
-    b: safe.body,
-    fr: safe.fromName,
-    ps: safe.psText,
-    st: safe.stamp,
-    sty: [
-      safe.style.shape,
-      safe.style.bgColor,
-      safe.style.aspectRatio,
-      safe.style.fontFamily,
-      safe.style.textColor,
-      safe.style.fontSize,
-      safe.style.textAlign,
-      safe.style.writingMode,
-      safe.style.frameDecor,
-      safe.style.envelopeColor,
-      safe.style.lineSpacing,
-      safe.style.envelopeRitual,
-    ],
-    sps: safe.stamps.map((s) => [
-      s.id,
-      s.stampId,
-      Number(s.x.toFixed(3)),
-      Number(s.y.toFixed(3)),
-      Number(s.scale.toFixed(2)),
-      Math.round(s.rotate ?? 0),
-    ]),
-  };
-  const compressed = lz.compressToEncodedURIComponent(JSON.stringify(compact));
+  const compressed = lz.compressToEncodedURIComponent(JSON.stringify(serializeV2Payload(safe)));
   return `${compressed}.${fnv1a32Hex(compressed)}`;
 }
 
@@ -117,26 +61,6 @@ export function resolveTemplateToken(
     return { ok: false, reason: 'unknown_template' };
   }
   return { ok: true, state: createStateFromTemplate(found) };
-}
-
-function parseStamps(raw: unknown): StampInstance[] {
-  if (!Array.isArray(raw)) return [];
-  const list: StampInstance[] = [];
-  for (const item of raw) {
-    if (!Array.isArray(item) || item.length < 5) continue;
-    const [id, stampId, x, y, scale, rotate] = item;
-    if (
-      typeof id === 'string' &&
-      typeof stampId === 'string' &&
-      isStampId(stampId) &&
-      typeof x === 'number' &&
-      typeof y === 'number' &&
-      typeof scale === 'number'
-    ) {
-      list.push({ id, stampId, x, y, scale, rotate: typeof rotate === 'number' ? rotate : 0 });
-    }
-  }
-  return list;
 }
 
 export function deserializeLetterState(
@@ -171,82 +95,21 @@ export function deserializeLetterState(
         : { ok: false, reason: 'invalid_enum' };
     }
 
-    const data = parsed as Partial<CompactPayload>;
-    if (!data || data.v !== 2 || !Array.isArray(data.sty) || data.sty.length < 7) {
-      return { ok: false, reason: 'invalid_shape' };
-    }
-    const [shape, bgColor, aspectRatio, fontFamily, textColor, fontSize, textAlign, wMode, fDecor, eColor, lSpacing, eRitual] =
-      data.sty;
-    const normRecipient = typeof data.r === 'string' ? normalizeRecipientId(data.r) : null;
-    if (
-      !normRecipient || typeof data.m !== 'string' || !isMoodId(data.m) ||
-      typeof shape !== 'string' || !isPaperShape(shape) ||
-      typeof fontFamily !== 'string' || !isFontFamilyId(fontFamily)
-    ) {
-      return { ok: false, reason: 'invalid_enum' };
-    }
-
-    const restored = clampLetterState({
-      templateId: typeof data.tid === 'string' ? data.tid : 'custom',
-      recipient: normRecipient,
-      mood: data.m,
-      toName: typeof data.to === 'string' ? data.to : '',
-      title: typeof data.t === 'string' ? data.t : '',
-      body: typeof data.b === 'string' ? data.b : '',
-      fromName: typeof data.fr === 'string' ? data.fr : '',
-      psText: typeof data.ps === 'string' ? data.ps : '',
-      stamp: typeof data.st === 'string' ? data.st : '感謝',
-      style: {
-        shape,
-        bgColor: typeof bgColor === 'string' ? bgColor : '#FFF8F6',
-        aspectRatio: aspectRatio === '1:1' ? '1:1' : '3:4',
-        fontFamily,
-        textColor: typeof textColor === 'string' ? textColor : '#352627',
-        fontSize: typeof fontSize === 'number' ? fontSize : 16,
-        textAlign: textAlign === 'center' ? 'center' : 'left',
-        writingMode: wMode === 'vertical' ? 'vertical' : 'horizontal',
-        frameDecor: typeof fDecor === 'string' && isFrameDecor(fDecor) ? fDecor : 'none',
-        envelopeColor: typeof eColor === 'string' && isEnvelopeColor(eColor) ? eColor : 'craft',
-        envelopeRitual: typeof eRitual === 'string' && isEnvelopeRitual(eRitual) ? eRitual : 'seal',
-        lineSpacing: lSpacing === 'relaxed' ? 'relaxed' : 'normal',
-      },
-      stamps: parseStamps(data.sps),
-    });
-    return { ok: true, state: restored };
+    const v2State = deserializeV2Payload(parsed);
+    return v2State ? { ok: true, state: v2State } : { ok: false, reason: 'invalid_shape_or_enum' };
   } catch {
     return { ok: false, reason: 'parse_error' };
   }
 }
 
-export function decodeLegacyTokenToState(token: string): LetterState | null {
-  if (!token || token.length > 8000) return null;
-  try {
-    const raw = lz.decompressFromEncodedURIComponent(token);
-    if (!raw) return null;
-    const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed) || parsed.length < 7) return null;
-    const [recipient, toName, title, body, fromName, theme, stamp] = parsed;
-    const normRecipient = typeof recipient === 'string' ? normalizeRecipientId(recipient) : null;
-    if (
-      !normRecipient || typeof toName !== 'string' || typeof title !== 'string' ||
-      typeof body !== 'string' || typeof fromName !== 'string' ||
-      typeof theme !== 'string' || !isThemeId(theme) || typeof stamp !== 'string'
-    ) {
-      return null;
-    }
-    return createStateFromTemplate({
-      id: 'legacy',
-      recipient: normRecipient,
-      mood: 'thanks',
-      label: 'legacy',
-      toName,
-      title,
-      body,
-      fromName,
-      theme: theme as ThemeId,
-      stamp,
-    });
-  } catch {
-    return null;
-  }
+export function hydrateHashToState(
+  hash: string,
+  templates: readonly LetterTemplate[]
+): DeserializeResult | null {
+  const extracted = extractHashState(hash);
+  if (extracted.mode === 'none') return null;
+  if (extracted.mode === 't') return resolveTemplateToken(extracted.templateId, templates);
+  if (extracted.mode === 'd') return deserializeLetterState(extracted.payload, templates);
+  const legacy = decodeLegacyTokenToState(extracted.token);
+  return legacy ? { ok: true, state: legacy } : { ok: false, reason: 'legacy_invalid' };
 }

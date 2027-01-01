@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { appendPhraseToBody, type EnvelopeRitual, type LetterState } from '../../core/letter';
+import { appendPhraseToBody, type LetterState } from '../../core/letter';
 import {
   analyzeLetterContext,
   convertBodyPoliteness,
@@ -11,22 +11,18 @@ import {
   type PolitenessTier,
 } from '../../core/suggestEngine';
 import { getContextHealingGroups, getPhraseSuggestions } from '../../core/suggester';
+import { ContextTipBar } from './ContextTipBar';
 import { EpisodeBuilderTab } from './EpisodeBuilderTab';
 import { MicroSceneTab } from './MicroSceneTab';
-
-export interface LetterPresetPatch {
-  title?: string;
-  body?: string;
-  psText?: string;
-  stamp?: string;
-  envelopeRitual?: EnvelopeRitual;
-}
+import { PhrasesTab } from './PhrasesTab';
+import type { LetterPresetPatch } from './EditorPanel';
 
 interface PhraseBoxProps {
   state: LetterState;
   canUndo: boolean;
   onInsertPhrase: (phrase: string, position: 'start' | 'end') => void;
   onApplyPreset: (patch: LetterPresetPatch) => void;
+  onActivateAssist?: () => void;
   onUndo: () => void;
 }
 
@@ -37,6 +33,7 @@ export function PhraseBox({
   canUndo,
   onInsertPhrase,
   onApplyPreset,
+  onActivateAssist,
   onUndo,
 }: PhraseBoxProps) {
   const [phraseTab, setPhraseTab] = useState<PhraseTab>('phrases');
@@ -52,10 +49,10 @@ export function PhraseBox({
   const healingGroups = getContextHealingGroups(state.mood);
   const titles = getTitleSuggestions(state.recipient, state.mood, tier);
   const psList = getPsSuggestions(state.recipient, tier);
-  const currentMonth = new Date().getMonth() + 1;
-  const { status, tip } = analyzeLetterContext(state, tier, currentMonth);
+  const { status, tip } = analyzeLetterContext(state, tier, new Date().getMonth() + 1);
 
   function handleApplyScene(scene: MicroSceneItem): void {
+    onActivateAssist?.();
     onApplyPreset({
       title: scene.title,
       body: scene.body,
@@ -66,10 +63,9 @@ export function PhraseBox({
   }
 
   function handleConvertTone(): void {
+    onActivateAssist?.();
     const converted = convertBodyPoliteness(state.body, tier);
-    if (converted !== state.body) {
-      onApplyPreset({ body: converted });
-    }
+    if (converted !== state.body) onApplyPreset({ body: converted });
   }
 
   return (
@@ -114,24 +110,13 @@ export function PhraseBox({
         </button>
       </div>
 
-      <div className="context-tip" role="status" data-testid="context-tip">
-        <div className="context-tip__info">
-          <span className="context-tip__badge">{tip.axisLabel}</span>
-          <span className="context-tip__scores">
-            温かさ{status.warmth ? '◎' : '○'} / 具体性{status.specificity ? '◎' : '○'} / 安心感{status.lowBurden ? '◎' : '○'}
-          </span>
-        </div>
-        <button
-          type="button"
-          className="context-tip__btn"
-          data-testid="apply-context-tip"
-          onClick={() =>
-            onApplyPreset({ body: appendPhraseToBody(state.body, tip.phrase, tip.position) })
-          }
-        >
-          + {tip.actionLabel}
-        </button>
-      </div>
+      <ContextTipBar
+        tip={tip}
+        status={status}
+        onApply={() =>
+          onApplyPreset({ body: appendPhraseToBody(state.body, tip.phrase, tip.position) })
+        }
+      />
 
       <div className="phrase-box__tabs" role="tablist" aria-label="サジェスト機能切替">
         {([
@@ -148,7 +133,10 @@ export function PhraseBox({
             aria-selected={phraseTab === tab}
             data-testid={`phrase-tab-${tab}`}
             className={phraseTab === tab ? 'phrase-tab phrase-tab--active' : 'phrase-tab'}
-            onClick={() => setPhraseTab(tab)}
+            onClick={() => {
+              onActivateAssist?.();
+              setPhraseTab(tab);
+            }}
           >
             {label}
           </button>
@@ -156,66 +144,22 @@ export function PhraseBox({
       </div>
 
       {phraseTab === 'phrases' && (
-        <div className="recipe-list">
-          {healingGroups.map((group) => (
-            <div key={group.id} className="recipe-group">
-              <p className="recipe-group__title">{group.title}</p>
-              <p className="recipe-group__hint">{group.hint}</p>
-              <div className="phrase-box__chips">
-                {group.phrases.map((phrase) => (
-                  <button
-                    key={phrase}
-                    type="button"
-                    className="phrase-chip"
-                    onClick={() =>
-                      onInsertPhrase(phrase, group.id === 'seasonal' ? 'start' : 'end')
-                    }
-                  >
-                    + {phrase}
-                  </button>
-                ))}
-              </div>
-            </div>
-          ))}
-          <div className="recipe-group">
-            <p className="recipe-group__title">書き出し・労い・結びフレーズ</p>
-            <div className="phrase-box__chips">
-              {suggestions.openings.map((phrase) => (
-                <button
-                  key={phrase}
-                  type="button"
-                  className="phrase-chip"
-                  onClick={() => onInsertPhrase(phrase, 'start')}
-                >
-                  + {phrase}
-                </button>
-              ))}
-              {[...suggestions.cares.slice(0, 1), ...suggestions.closings.slice(0, 2)].map((phrase) => (
-                <button
-                  key={phrase}
-                  type="button"
-                  className="phrase-chip"
-                  onClick={() => onInsertPhrase(phrase, 'end')}
-                >
-                  + {phrase}
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
+        <PhrasesTab
+          healingGroups={healingGroups}
+          suggestions={suggestions}
+          onInsertPhrase={onInsertPhrase}
+        />
       )}
-
       {phraseTab === 'scenes' && <MicroSceneTab onApplyScene={handleApplyScene} />}
-
       {phraseTab === 'builder' && (
         <EpisodeBuilderTab
           tier={tier}
-          onInsertParagraph={(paragraph) =>
-            onApplyPreset({ body: appendPhraseToBody(state.body, paragraph, 'end') })
-          }
+          onInsertParagraph={(paragraph) => {
+            onActivateAssist?.();
+            onApplyPreset({ body: appendPhraseToBody(state.body, paragraph, 'end') });
+          }}
         />
       )}
-
       {phraseTab === 'titles' && (
         <div className="phrase-box__chips">
           {titles.map((title) => (
@@ -223,14 +167,16 @@ export function PhraseBox({
               key={title}
               type="button"
               className="phrase-chip"
-              onClick={() => onApplyPreset({ title })}
+              onClick={() => {
+                onActivateAssist?.();
+                onApplyPreset({ title });
+              }}
             >
               タイトルに設定: {title}
             </button>
           ))}
         </div>
       )}
-
       {phraseTab === 'ps' && (
         <div className="phrase-box__chips">
           {psList.map((ps) => (
@@ -238,7 +184,10 @@ export function PhraseBox({
               key={ps}
               type="button"
               className="phrase-chip"
-              onClick={() => onApplyPreset({ psText: ps })}
+              onClick={() => {
+                onActivateAssist?.();
+                onApplyPreset({ psText: ps });
+              }}
             >
               追伸に設定: {ps}
             </button>

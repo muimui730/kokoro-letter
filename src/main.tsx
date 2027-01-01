@@ -3,6 +3,7 @@ import { createRoot, hydrateRoot } from 'react-dom/client';
 import App from './App';
 import { FALLBACK_ROUTE, FALLBACK_TEMPLATE, type RouteBootstrapPayload } from './core/defaultRoute';
 import './styles/app.css';
+import './styles/card.css';
 import './styles/decor.css';
 import './styles/envelope.css';
 import './styles/sheet.css';
