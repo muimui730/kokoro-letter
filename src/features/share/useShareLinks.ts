@@ -44,6 +44,9 @@ export function useShareLinks(state: LetterState, routePath: string): ShareLinks
   }, []);
 
   useEffect(() => {
+    if (state.initialHash) {
+      setPayload(state.initialHash);
+    }
     const nextId = seqRef.current + 1;
     seqRef.current = nextId;
     if (workerRef.current) {

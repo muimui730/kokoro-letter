@@ -86,7 +86,11 @@ export function useLetterStudio(initialTemplate: LetterTemplate) {
   function selectRecipient(recipient: RecipientId): void {
     void loadFullCatalog().then((list) => {
       const tpl = findTemplateByRecipientAndMood(list, recipient, state.mood);
-      setState((prev) => ({ ...createStateFromTemplate(tpl), stamps: prev.stamps }));
+      setState((prev) => ({
+        ...createStateFromTemplate(tpl),
+        stamps: prev.stamps,
+        initialHash: prev.stamps.length === 0 ? tpl.initialHash : undefined,
+      }));
       setViewMode('write');
     });
   }
@@ -94,7 +98,11 @@ export function useLetterStudio(initialTemplate: LetterTemplate) {
   function selectMood(mood: MoodId): void {
     void loadFullCatalog().then((list) => {
       const tpl = findTemplateByRecipientAndMood(list, state.recipient, mood);
-      setState((prev) => ({ ...createStateFromTemplate(tpl), stamps: prev.stamps }));
+      setState((prev) => ({
+        ...createStateFromTemplate(tpl),
+        stamps: prev.stamps,
+        initialHash: prev.stamps.length === 0 ? tpl.initialHash : undefined,
+      }));
       setViewMode('write');
     });
   }
@@ -104,18 +112,22 @@ export function useLetterStudio(initialTemplate: LetterTemplate) {
       const pool = list.filter((t) => t.id !== state.templateId);
       const picked = pool[Math.floor(Math.random() * pool.length)] ?? list[0];
       if (picked) {
-        setState((prev) => ({ ...createStateFromTemplate(picked), stamps: prev.stamps }));
+        setState((prev) => ({
+          ...createStateFromTemplate(picked),
+          stamps: prev.stamps,
+          initialHash: prev.stamps.length === 0 ? picked.initialHash : undefined,
+        }));
         setViewMode('write');
       }
     });
   }
 
   function patchState(patch: Partial<LetterState>): void {
-    setState((prev) => ({ ...prev, ...patch }));
+    setState((prev) => ({ ...prev, ...patch, initialHash: undefined }));
   }
 
   function updateStyle(patch: Partial<PaperStyle>): void {
-    setState((prev) => ({ ...prev, style: { ...prev.style, ...patch } }));
+    setState((prev) => ({ ...prev, initialHash: undefined, style: { ...prev.style, ...patch } }));
   }
 
   function addStamp(stampId: StampId): void {
@@ -130,13 +142,14 @@ export function useLetterStudio(initialTemplate: LetterTemplate) {
       scale: 1,
       rotate: 0,
     };
-    setState((prev) => ({ ...prev, stamps: [...prev.stamps.slice(0, 11), nextStamp] }));
+    setState((prev) => ({ ...prev, initialHash: undefined, stamps: [...prev.stamps.slice(0, 11), nextStamp] }));
     setSelectedStampId(id);
   }
 
   function moveStamp(id: string, x: number, y: number): void {
     setState((prev) => ({
       ...prev,
+      initialHash: undefined,
       stamps: prev.stamps.map((s) => (s.id === id ? { ...s, x, y } : s)),
     }));
   }
@@ -144,6 +157,7 @@ export function useLetterStudio(initialTemplate: LetterTemplate) {
   function scaleStamp(id: string, delta: number): void {
     setState((prev) => ({
       ...prev,
+      initialHash: undefined,
       stamps: prev.stamps.map((s) =>
         s.id === id ? { ...s, scale: Math.min(2, Math.max(0.5, Number((s.scale + delta).toFixed(2)))) } : s
       ),
@@ -153,6 +167,7 @@ export function useLetterStudio(initialTemplate: LetterTemplate) {
   function rotateStamp(id: string, delta: number): void {
     setState((prev) => ({
       ...prev,
+      initialHash: undefined,
       stamps: prev.stamps.map((s) =>
         s.id === id ? { ...s, rotate: Math.min(45, Math.max(-45, (s.rotate ?? 0) + delta)) } : s
       ),
@@ -160,7 +175,7 @@ export function useLetterStudio(initialTemplate: LetterTemplate) {
   }
 
   function removeStamp(id: string): void {
-    setState((prev) => ({ ...prev, stamps: prev.stamps.filter((s) => s.id !== id) }));
+    setState((prev) => ({ ...prev, initialHash: undefined, stamps: prev.stamps.filter((s) => s.id !== id) }));
   }
 
   function previewEnvelope(): void {

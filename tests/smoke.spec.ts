@@ -34,12 +34,15 @@ test.describe('LINE手紙 Zero-Friction MVP & SEO Smoke Suite', () => {
     expect(lineHref).toMatch(/^https:\/\/line\.me\/R\/share\?text=/);
     expect(xHref).toMatch(/^https:\/\/twitter\.com\/intent\/tweet\?/);
 
+    const initialShareUrl = await page.getByTestId('copy-url').getAttribute('data-share-url');
+
     await page.getByTestId('recipient-friend').click();
     await expect(page.getByTestId('recipient-friend')).toHaveAttribute('aria-selected', 'true');
     const friendBody = await page.getByTestId('letter-body').innerText();
     expect(friendBody).not.toBe(initialBody);
 
     const copyBtn = page.getByTestId('copy-url');
+    await expect.poll(async () => copyBtn.getAttribute('data-share-url')).not.toBe(initialShareUrl);
     const shareUrl = await copyBtn.getAttribute('data-share-url');
     expect(shareUrl).toContain('#d=');
     await copyBtn.click();
