@@ -103,6 +103,7 @@ export function LetterCanvas({
       data-testid="letter-preview"
       data-bg-color={style.bgColor.toUpperCase()}
       data-writing-mode={style.writingMode}
+      data-envelope-ritual={style.envelopeRitual}
       onPointerMove={handlePointerMove}
       onPointerUp={() => setDraggingId(null)}
       onPointerCancel={() => setDraggingId(null)}

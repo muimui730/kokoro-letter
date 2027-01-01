@@ -181,4 +181,56 @@ test.describe('Phase 3 Production Release Audit Gates', () => {
     await expect(page2.getByTestId('placed-stamp-butterfly')).toBeVisible();
     await page2.close();
   });
+
+  test('6. Koto-ba Assist Pro (politeness, undo, micro-scenes, episode builder), hero unboxing demo & mizuhiki ritual round-trip', async ({ page, context }) => {
+    await page.goto('/');
+
+    // Hero 1-tap unboxing demo
+    await page.getByTestId('hero-demo-envelope').click();
+    await expect(page.getByTestId('envelope-overlay')).toBeVisible();
+    await page.getByTestId('open-envelope').click();
+    await expect(page.getByTestId('letter-preview')).toBeVisible();
+
+    // Politeness conversion + Undo
+    const textarea = page.getByTestId('body-textarea');
+    await textarea.fill('いつも本当にありがとう。これからもよろしくね。');
+    await page.getByTestId('tier-formal').click();
+    await page.getByTestId('convert-politeness').click();
+    await expect(textarea).toHaveValue(/誠にありがとうございます/);
+    await page.getByTestId('undo-suggest').click();
+    await expect(textarea).toHaveValue('いつも本当にありがとう。これからもよろしくね。');
+
+    // Micro-scene apply + Undo
+    await page.getByTestId('phrase-tab-scenes').click();
+    await page.getByTestId('apply-scene-oshikatsu').click();
+    await expect(textarea).toHaveValue(/元気と勇気をもらっています/);
+    await page.getByTestId('undo-suggest').click();
+    await expect(textarea).toHaveValue('いつも本当にありがとう。これからもよろしくね。');
+
+    // Episode builder
+    await page.getByTestId('phrase-tab-builder').click();
+    await page.getByTestId('builder-occasion').fill('昨日の打ち合わせ');
+    await page.getByTestId('builder-highlight').fill('丁寧にフォローして');
+    await page.getByTestId('compose-episode-btn').click();
+    await expect(textarea).toHaveValue(/昨日の打ち合わせ/);
+
+    // Mizuhiki unboxing ritual + #d= round-trip
+    await page.getByTestId('open-customize').click();
+    await expect(page.getByTestId('customize-sheet')).toBeVisible();
+    await page.getByTestId('ritual-mizuhiki').click();
+    await page.getByTestId('close-customize').click();
+
+    await expect
+      .poll(async () => page.getByTestId('copy-url').getAttribute('data-share-url'))
+      .toContain('#d=');
+    const shareUrl = await page.getByTestId('copy-url').getAttribute('data-share-url');
+    const hash = shareUrl!.slice(shareUrl!.indexOf('#'));
+
+    const page2 = await context.newPage();
+    await page2.goto(`/${hash}`);
+    await expect(page2.getByTestId('envelope-overlay')).toHaveAttribute('data-envelope-ritual', 'mizuhiki');
+    await page2.getByTestId('open-envelope').click();
+    await expect(page2.getByTestId('letter-preview')).toHaveAttribute('data-envelope-ritual', 'mizuhiki');
+    await page2.close();
+  });
 });

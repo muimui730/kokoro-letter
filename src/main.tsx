@@ -6,6 +6,7 @@ import './styles/app.css';
 import './styles/decor.css';
 import './styles/envelope.css';
 import './styles/sheet.css';
+import './styles/assist.css';
 
 function readBootstrapPayload(): RouteBootstrapPayload {
   const el = document.getElementById('k-route');

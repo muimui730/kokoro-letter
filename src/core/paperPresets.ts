@@ -1,4 +1,4 @@
-import type { EnvelopeColor, FontFamilyId, FrameDecor, PaperShape } from './letter';
+import type { EnvelopeColor, EnvelopeRitual, FontFamilyId, FrameDecor, PaperShape } from './letter';
 
 export const PAPER_SHAPES: readonly { id: PaperShape; label: string }[] = [
   { id: 'rounded', label: '角丸カード' },
@@ -37,4 +37,11 @@ export const ENVELOPE_COLORS: readonly { id: EnvelopeColor; label: string; hex: 
   { id: 'navy', label: 'ネイビー', hex: '#2A3A5B' },
   { id: 'sage', label: 'セージ', hex: '#BDD4C3' },
   { id: 'ivory', label: 'アイボリー', hex: '#F3EDE2' },
+];
+
+export const ENVELOPE_RITUALS: readonly { id: EnvelopeRitual; label: string; desc: string }[] = [
+  { id: 'seal', label: '封蝋の封筒', desc: '王道のワックスシール' },
+  { id: 'mizuhiki', label: '水引をほどく', desc: '紅白・金の水引演出' },
+  { id: 'hanabira', label: '花ひらく便り', desc: '花びらが舞う演出' },
+  { id: 'starlight', label: '星あかりの便り', desc: '夜空のきらめき演出' },
 ];

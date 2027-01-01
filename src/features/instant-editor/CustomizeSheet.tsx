@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { PaperStyle, StampInstance } from '../../core/letter';
 import type { StampId } from '../../core/stamps';
 import { PaperTab } from './PaperTab';
@@ -18,6 +18,11 @@ interface CustomizeSheetProps {
   onClose: () => void;
 }
 
+function isOutsideRect(e: React.PointerEvent<HTMLDialogElement>, el: HTMLDialogElement): boolean {
+  const r = el.getBoundingClientRect();
+  return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+}
+
 export function CustomizeSheet({
   style,
   stamps,
@@ -31,25 +36,36 @@ export function CustomizeSheet({
   onClose,
 }: CustomizeSheetProps) {
   const [tab, setTab] = useState<'paper' | 'text' | 'stamps'>('paper');
+  const dialogRef = useRef<HTMLDialogElement | null>(null);
+  const pressedOutsideRef = useRef(false);
 
   useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [onClose]);
+    const el = dialogRef.current;
+    if (el && !el.open) {
+      el.showModal();
+    }
+  }, []);
 
   return (
-    <div className="sheet-backdrop" onClick={onClose}>
-      <section
-        className="bottom-sheet"
-        role="dialog"
-        aria-modal="true"
-        aria-label="デザイン・スタンプ設定"
-        data-testid="customize-sheet"
-        onClick={(e) => e.stopPropagation()}
-      >
+    <dialog
+      ref={dialogRef}
+      className="bottom-sheet-dialog"
+      aria-label="デザイン・スタンプ設定"
+      data-testid="customize-sheet"
+      onCancel={(e) => {
+        e.preventDefault();
+        onClose();
+      }}
+      onPointerDown={(e) => {
+        pressedOutsideRef.current = dialogRef.current ? isOutsideRect(e, dialogRef.current) : false;
+      }}
+      onPointerUp={(e) => {
+        if (pressedOutsideRef.current && dialogRef.current && isOutsideRect(e, dialogRef.current)) {
+          onClose();
+        }
+      }}
+    >
+      <div className="bottom-sheet">
         <div className="bottom-sheet__handle" aria-hidden="true" />
         <header className="bottom-sheet__header">
           <div className="sheet-tabs" role="tablist">
@@ -92,8 +108,8 @@ export function CustomizeSheet({
             />
           )}
         </div>
-      </section>
-    </div>
+      </div>
+    </dialog>
   );
 }
 

@@ -63,6 +63,14 @@ export function App({
           <div className="hero__tools">
             <button
               type="button"
+              className="btn-hero-demo"
+              data-testid="hero-demo-envelope"
+              onClick={studio.previewEnvelope}
+            >
+              封筒を開いて体験
+            </button>
+            <button
+              type="button"
               className="icon-btn"
               aria-label="効果音ミュート切替"
               aria-pressed={!studio.settings.soundEnabled}
@@ -83,6 +91,9 @@ export function App({
         </div>
         <h1 className="hero__title">{initialRoute.h1}</h1>
         <p className="hero__lead">{initialRoute.lead}</p>
+        <p className="hero__trust" aria-label="安心ポイント">
+          登録不要 · 有効期限なし · 広告ゼロ · 外部AI送信なし
+        </p>
       </header>
 
       <main className="workspace">
@@ -97,6 +108,7 @@ export function App({
             <EnvelopeOverlay
               toName={studio.state.toName}
               envelopeColor={studio.state.style.envelopeColor}
+              ritual={studio.state.style.envelopeRitual}
               muted={!studio.settings.soundEnabled}
               onToggleMute={() =>
                 studio.updateSettings({ soundEnabled: !studio.settings.soundEnabled })
@@ -146,11 +158,14 @@ export function App({
                     state={studio.state}
                     proofreadEnabled={studio.settings.proofreadEnabled}
                     checkToneConsistency={studio.settings.checkToneConsistency}
+                    canUndo={studio.canUndo}
                     onPatch={studio.patchState}
                     onFixContrast={(textColor) => studio.updateStyle({ textColor })}
                     onInsertPhrase={(phrase, pos) =>
                       studio.patchState({ body: appendPhraseToBody(studio.state.body, phrase, pos) })
                     }
+                    onApplyPreset={studio.applyLetterPreset}
+                    onUndo={studio.undoLetterEdit}
                     onResetDraft={studio.resetToWrite}
                   />
                 </div>

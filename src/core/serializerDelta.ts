@@ -2,6 +2,7 @@ import {
   clampLetterState,
   createStateFromTemplate,
   isEnvelopeColor,
+  isEnvelopeRitual,
   isFontFamilyId,
   isFrameDecor,
   isMoodId,
@@ -27,6 +28,7 @@ export interface CompactStyleDiff {
   wm?: string;
   fd?: string;
   ec?: string;
+  er?: string;
   ls?: string;
 }
 
@@ -61,6 +63,7 @@ function buildStyleDiff(safe: PaperStyle, base: PaperStyle): CompactStyleDiff | 
   if (safe.writingMode !== base.writingMode) sy.wm = safe.writingMode;
   if (safe.frameDecor !== base.frameDecor) sy.fd = safe.frameDecor;
   if (safe.envelopeColor !== base.envelopeColor) sy.ec = safe.envelopeColor;
+  if (safe.envelopeRitual !== base.envelopeRitual) sy.er = safe.envelopeRitual;
   if (safe.lineSpacing !== base.lineSpacing) sy.ls = safe.lineSpacing;
   return Object.keys(sy).length > 0 ? sy : undefined;
 }
@@ -129,6 +132,10 @@ function applyStyleDiff(base: PaperStyle, sy: unknown): PaperStyle | null {
   if (raw.ec !== undefined) {
     if (typeof raw.ec !== 'string' || !isEnvelopeColor(raw.ec)) return null;
     next.envelopeColor = raw.ec;
+  }
+  if (raw.er !== undefined) {
+    if (typeof raw.er !== 'string' || !isEnvelopeRitual(raw.er)) return null;
+    next.envelopeRitual = raw.er;
   }
   if (raw.ls !== undefined) next.lineSpacing = raw.ls === 'relaxed' ? 'relaxed' : 'normal';
 

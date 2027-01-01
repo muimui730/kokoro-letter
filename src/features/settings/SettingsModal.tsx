@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { withBase } from '../../core/basePath';
 import type { AppSettings } from './draftStorage';
 
@@ -9,31 +9,49 @@ interface SettingsModalProps {
   onClose: () => void;
 }
 
+function isOutsideRect(e: React.PointerEvent<HTMLDialogElement>, el: HTMLDialogElement): boolean {
+  const r = el.getBoundingClientRect();
+  return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+}
+
 export function SettingsModal({
   settings,
   onUpdate,
   onClearDraft,
   onClose,
 }: SettingsModalProps) {
+  const dialogRef = useRef<HTMLDialogElement | null>(null);
+  const pressedOutsideRef = useRef(false);
+
   useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [onClose]);
+    const el = dialogRef.current;
+    if (el && !el.open) {
+      el.showModal();
+    }
+  }, []);
+
   return (
-    <div className="sheet-backdrop" onClick={onClose}>
-      <section
-        className="settings-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-label="基本設定"
-        data-testid="settings-modal"
-        onClick={(e) => e.stopPropagation()}
-      >
+    <dialog
+      ref={dialogRef}
+      className="settings-modal-dialog"
+      aria-labelledby="settings-modal-title"
+      data-testid="settings-modal"
+      onCancel={(e) => {
+        e.preventDefault();
+        onClose();
+      }}
+      onPointerDown={(e) => {
+        pressedOutsideRef.current = dialogRef.current ? isOutsideRect(e, dialogRef.current) : false;
+      }}
+      onPointerUp={(e) => {
+        if (pressedOutsideRef.current && dialogRef.current && isOutsideRect(e, dialogRef.current)) {
+          onClose();
+        }
+      }}
+    >
+      <div className="settings-modal">
         <header className="settings-modal__header">
-          <h2>設定・データ管理</h2>
+          <h2 id="settings-modal-title">設定・データ管理</h2>
           <button type="button" className="sheet-close" onClick={onClose}>
             閉じる
           </button>
@@ -93,8 +111,8 @@ export function SettingsModal({
             LICENSES.txt を開く
           </a>
         </div>
-      </section>
-    </div>
+      </div>
+    </dialog>
   );
 }
 

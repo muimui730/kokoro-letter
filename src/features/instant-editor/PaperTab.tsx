@@ -1,6 +1,12 @@
 import { isContrastReadable, suggestReadableTextColor } from '../../core/contrast';
 import type { PaperStyle } from '../../core/letter';
-import { ENVELOPE_COLORS, FRAME_DECORS, PAPER_SHAPES, PASTEL_PRESETS } from '../../core/paperPresets';
+import {
+  ENVELOPE_COLORS,
+  ENVELOPE_RITUALS,
+  FRAME_DECORS,
+  PAPER_SHAPES,
+  PASTEL_PRESETS,
+} from '../../core/paperPresets';
 
 interface PaperTabProps {
   style: PaperStyle;
@@ -66,6 +72,22 @@ export function PaperTab({ style, onUpdateStyle }: PaperTabProps) {
             onChange={(e) => onUpdateStyle({ bgColor: e.target.value })}
           />
         </label>
+      </div>
+
+      <p className="sheet-label">開封演出（4種・日本の贈りもの演出）</p>
+      <div className="sheet-grid">
+        {ENVELOPE_RITUALS.map((ritual) => (
+          <button
+            key={ritual.id}
+            type="button"
+            data-testid={`ritual-${ritual.id}`}
+            title={ritual.desc}
+            className={style.envelopeRitual === ritual.id ? 'opt-btn opt-btn--active' : 'opt-btn'}
+            onClick={() => onUpdateStyle({ envelopeRitual: ritual.id })}
+          >
+            {ritual.label}
+          </button>
+        ))}
       </div>
 
       <p className="sheet-label">封筒の色（開封演出）</p>

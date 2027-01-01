@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useState } from 'react';
 import { getContrastRatio, isContrastReadable, suggestReadableTextColor } from '../../core/contrast';
 import type { LetterState } from '../../core/letter';
 import { applyProofreadFix, type ProofreadIssue } from '../../core/proofreadTypes';
+import type { LetterPresetPatch } from './useLetterStudio';
 import { useProofreader } from './useProofreader';
 import { useVisualViewportOffset } from './useVisualViewport';
 
@@ -11,9 +12,12 @@ interface EditorPanelProps {
   state: LetterState;
   proofreadEnabled: boolean;
   checkToneConsistency: boolean;
+  canUndo: boolean;
   onPatch: (patch: Partial<LetterState>) => void;
   onFixContrast: (textColor: string) => void;
   onInsertPhrase: (phrase: string, position: 'start' | 'end') => void;
+  onApplyPreset: (patch: LetterPresetPatch) => void;
+  onUndo: () => void;
   onResetDraft: () => void;
 }
 
@@ -21,9 +25,12 @@ export function EditorPanel({
   state,
   proofreadEnabled,
   checkToneConsistency,
+  canUndo,
   onPatch,
   onFixContrast,
   onInsertPhrase,
+  onApplyPreset,
+  onUndo,
   onResetDraft,
 }: EditorPanelProps) {
   const [isOpen, setIsOpen] = useState(true);
@@ -170,9 +177,11 @@ export function EditorPanel({
             {mounted ? (
               <Suspense fallback={<div className="phrase-box phrase-box--placeholder" />}>
                 <PhraseBox
-                  recipient={state.recipient}
-                  mood={state.mood}
+                  state={state}
+                  canUndo={canUndo}
                   onInsertPhrase={onInsertPhrase}
+                  onApplyPreset={onApplyPreset}
+                  onUndo={onUndo}
                 />
               </Suspense>
             ) : (

@@ -11,6 +11,7 @@
   border-radius: var(--radius);
   box-shadow: 0 12px 30px rgba(42, 30, 20, 0.06);
   text-align: center;
+  overflow: hidden;
 }
 
 .mute-fab {
@@ -30,7 +31,7 @@
 .envelope {
   position: relative;
   width: 248px;
-  height: 160px;
+  height: 164px;
   margin-bottom: 24px;
   perspective: 960px;
 }
@@ -47,14 +48,16 @@
   position: absolute;
   left: 16px;
   right: 16px;
-  top: 14px;
-  height: 132px;
+  top: 34px;
+  height: 112px;
+  padding: 46px 12px 10px;
   background: #fffdfb;
   border: 1px solid #e5d2c4;
   border-radius: 8px;
-  display: grid;
-  place-items: center;
-  transition: transform 0.52s cubic-bezier(0.22, 1, 0.36, 1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.54s cubic-bezier(0.22, 1, 0.36, 1), padding-top 0.35s ease;
   z-index: 2;
 }
 
@@ -63,6 +66,8 @@
   font-size: 13px;
   font-weight: 700;
   color: #6b4e3d;
+  opacity: 0;
+  transition: opacity 0.25s ease 0.12s;
 }
 
 .envelope__pocket {
@@ -100,6 +105,51 @@
   box-shadow: 0 2px 6px rgba(120, 20, 20, 0.3);
 }
 
+.envelope--ritual-mizuhiki .envelope__flap::after {
+  width: 30px;
+  height: 30px;
+  top: 52px;
+  border: 2px solid #f7d774;
+  background: radial-gradient(circle at 40% 40%, #fef3c7, #d93838 70%);
+}
+
+.envelope__mizuhiki {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 78px;
+  height: 6px;
+  z-index: 5;
+  background: repeating-linear-gradient(to bottom, #d93838 0 2px, #ffffff 2px 4px, #d4a64a 4px 6px);
+  transition: transform 0.48s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.4s ease;
+}
+
+.envelope__petals::before,
+.envelope__petals::after {
+  content: '✿';
+  position: absolute;
+  font-size: 18px;
+  color: #e67895;
+  opacity: 0.75;
+  z-index: 5;
+  transition: transform 0.55s ease-out, opacity 0.5s ease;
+}
+.envelope__petals::before { top: 20px; left: -14px; }
+.envelope__petals::after { top: 108px; right: -12px; }
+
+.envelope__stars::before,
+.envelope__stars::after {
+  content: '✦';
+  position: absolute;
+  font-size: 18px;
+  color: #eab308;
+  opacity: 0.85;
+  z-index: 5;
+  transition: transform 0.55s ease-out, opacity 0.5s ease;
+}
+.envelope__stars::before { top: 14px; right: -14px; }
+.envelope__stars::after { top: 112px; left: -14px; }
+
 .envelope--sakura .envelope__back { background: #f6ced6; }
 .envelope--sakura .envelope__pocket { background: linear-gradient(155deg, #fbe2e7 50%, #f1bec9 100%); }
 .envelope--sakura .envelope__flap { background: #efb5c2; }
@@ -122,8 +172,23 @@
 }
 
 .envelope--open .envelope__paper {
-  transform: translateY(-50px);
+  transform: translateY(-68px);
+  padding-top: 10px;
 }
+
+.envelope--open .envelope__paper-label {
+  opacity: 1;
+}
+
+.envelope--open .envelope__mizuhiki {
+  transform: scaleX(1.35) translateY(24px);
+  opacity: 0;
+}
+
+.envelope--open .envelope__petals::before { transform: translate(-18px, -24px) rotate(-25deg); opacity: 0; }
+.envelope--open .envelope__petals::after { transform: translate(18px, -28px) rotate(25deg); opacity: 0; }
+.envelope--open .envelope__stars::before { transform: translate(16px, -26px) scale(1.35); opacity: 0; }
+.envelope--open .envelope__stars::after { transform: translate(-16px, -22px) scale(1.35); opacity: 0; }
 
 .envelope-stage__title {
   margin: 0 0 4px;
@@ -148,6 +213,12 @@
   font-weight: 800;
   cursor: pointer;
   box-shadow: 0 6px 16px rgba(196, 83, 62, 0.28);
+}
+
+.envelope-stage__silent-note {
+  margin: 10px 0 0;
+  font-size: 11px;
+  color: var(--muted);
 }
 
 .corrupted-card {

@@ -1,16 +1,33 @@
-.sheet-backdrop {
-  position: fixed;
-  inset: 0;
+dialog.bottom-sheet-dialog,
+dialog.settings-modal-dialog {
+  border: none;
+  padding: 0;
+  background: transparent;
+  max-width: 100%;
+  overflow: visible;
+}
+
+dialog.bottom-sheet-dialog:modal {
+  margin: auto auto 0;
+  width: min(100%, 640px);
+  max-height: 78vh;
+  overscroll-behavior: contain;
+}
+
+dialog.settings-modal-dialog:modal {
+  margin: auto;
+  width: min(92vw, 460px);
+  overscroll-behavior: contain;
+}
+
+dialog:modal::backdrop {
   background: rgba(20, 16, 14, 0.45);
-  z-index: 40;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
+  overflow: hidden;
+  overscroll-behavior: contain;
 }
 
 .bottom-sheet {
   width: 100%;
-  max-width: 640px;
   max-height: 78vh;
   background: #ffffff;
   border-radius: 20px 20px 0 0;
@@ -82,8 +99,7 @@
 .stamp-controls { display: flex; align-items: center; gap: 8px; font-size: 12px; padding-top: 6px; }
 
 .settings-modal {
-  align-self: center;
-  width: min(92vw, 460px);
+  width: 100%;
   background: #ffffff;
   border-radius: 18px;
   padding: 18px;

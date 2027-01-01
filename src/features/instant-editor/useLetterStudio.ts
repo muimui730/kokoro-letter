@@ -3,6 +3,7 @@ import {
   clampLetterState,
   createStateFromTemplate,
   findTemplateByRecipientAndMood,
+  type EnvelopeRitual,
   type LetterState,
   type LetterTemplate,
   type MoodId,
@@ -11,6 +12,22 @@ import {
 } from '../../core/letter';
 import { extractHashState } from '../../core/shareUrl';
 import type { StampId } from '../../core/stamps';
+
+export interface LetterPresetPatch {
+  title?: string;
+  body?: string;
+  psText?: string;
+  stamp?: string;
+  envelopeRitual?: EnvelopeRitual;
+}
+
+interface TextSnapshot {
+  title: string;
+  body: string;
+  psText: string;
+  stamp: string;
+  envelopeRitual: EnvelopeRitual;
+}
 
 export type ViewMode = 'write' | 'envelope' | 'received' | 'corrupted';
 
@@ -33,6 +50,7 @@ export function useLetterStudio(initialTemplate: LetterTemplate) {
   const [viewMode, setViewMode] = useState<ViewMode>('write');
   const [isSelfPreviewEnvelope, setIsSelfPreviewEnvelope] = useState(false);
   const [selectedStampId, setSelectedStampId] = useState<string | null>(null);
+  const [previousSnapshot, setPreviousSnapshot] = useState<TextSnapshot | null>(null);
   const hydratedIdbRef = useRef(false);
 
   const loadFullCatalog = useCallback(async (): Promise<readonly LetterTemplate[]> => {
@@ -45,6 +63,7 @@ export function useLetterStudio(initialTemplate: LetterTemplate) {
 
   const handleHydrateShared = useCallback((shared: LetterState) => {
     setState(shared);
+    setPreviousSnapshot(null);
     setSelectedStampId(null);
     setIsSelfPreviewEnvelope(false);
     setViewMode('envelope');
@@ -86,6 +105,7 @@ export function useLetterStudio(initialTemplate: LetterTemplate) {
   function selectRecipient(recipient: RecipientId): void {
     void loadFullCatalog().then((list) => {
       const tpl = findTemplateByRecipientAndMood(list, recipient, state.mood);
+      setPreviousSnapshot(null);
       setState((prev) => ({
         ...createStateFromTemplate(tpl),
         stamps: prev.stamps,
@@ -98,6 +118,7 @@ export function useLetterStudio(initialTemplate: LetterTemplate) {
   function selectMood(mood: MoodId): void {
     void loadFullCatalog().then((list) => {
       const tpl = findTemplateByRecipientAndMood(list, state.recipient, mood);
+      setPreviousSnapshot(null);
       setState((prev) => ({
         ...createStateFromTemplate(tpl),
         stamps: prev.stamps,
@@ -112,6 +133,7 @@ export function useLetterStudio(initialTemplate: LetterTemplate) {
       const pool = list.filter((t) => t.id !== state.templateId);
       const picked = pool[Math.floor(Math.random() * pool.length)] ?? list[0];
       if (picked) {
+        setPreviousSnapshot(null);
         setState((prev) => ({
           ...createStateFromTemplate(picked),
           stamps: prev.stamps,
@@ -124,6 +146,44 @@ export function useLetterStudio(initialTemplate: LetterTemplate) {
 
   function patchState(patch: Partial<LetterState>): void {
     setState((prev) => ({ ...prev, ...patch, initialHash: undefined }));
+  }
+
+  function applyLetterPreset(patch: LetterPresetPatch): void {
+    setState((prev) => {
+      setPreviousSnapshot({
+        title: prev.title,
+        body: prev.body,
+        psText: prev.psText,
+        stamp: prev.stamp,
+        envelopeRitual: prev.style.envelopeRitual,
+      });
+      return {
+        ...prev,
+        initialHash: undefined,
+        title: patch.title ?? prev.title,
+        body: patch.body ?? prev.body,
+        psText: patch.psText ?? prev.psText,
+        stamp: patch.stamp ?? prev.stamp,
+        style: patch.envelopeRitual
+          ? { ...prev.style, envelopeRitual: patch.envelopeRitual }
+          : prev.style,
+      };
+    });
+  }
+
+  function undoLetterEdit(): void {
+    if (!previousSnapshot) return;
+    const snap = previousSnapshot;
+    setPreviousSnapshot(null);
+    setState((prev) => ({
+      ...prev,
+      initialHash: undefined,
+      title: snap.title,
+      body: snap.body,
+      psText: snap.psText,
+      stamp: snap.stamp,
+      style: { ...prev.style, envelopeRitual: snap.envelopeRitual },
+    }));
   }
 
   function updateStyle(patch: Partial<PaperStyle>): void {
@@ -193,6 +253,7 @@ export function useLetterStudio(initialTemplate: LetterTemplate) {
       window.history.replaceState(null, '', window.location.pathname);
     }
     setState(createStateFromTemplate(initialTemplate));
+    setPreviousSnapshot(null);
     setSelectedStampId(null);
     setIsSelfPreviewEnvelope(false);
     setViewMode('write');
@@ -211,6 +272,7 @@ export function useLetterStudio(initialTemplate: LetterTemplate) {
     state,
     settings,
     viewMode,
+    canUndo: previousSnapshot !== null,
     selectedStampId,
     setSelectedStampId,
     handleHydrateShared,
@@ -219,6 +281,8 @@ export function useLetterStudio(initialTemplate: LetterTemplate) {
     selectMood,
     pickRandomTemplate,
     patchState,
+    applyLetterPreset,
+    undoLetterEdit,
     updateStyle,
     addStamp,
     moveStamp,

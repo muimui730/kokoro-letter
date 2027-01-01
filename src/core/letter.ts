@@ -26,6 +26,7 @@ export type TextAlign = 'left' | 'center';
 export type WritingMode = 'horizontal' | 'vertical';
 export type FrameDecor = 'none' | 'corners' | 'sparkles' | 'dots';
 export type EnvelopeColor = 'craft' | 'sakura' | 'navy' | 'sage' | 'ivory';
+export type EnvelopeRitual = 'seal' | 'mizuhiki' | 'hanabira' | 'starlight';
 
 export interface LetterTemplate {
   id: string;
@@ -62,6 +63,7 @@ export interface PaperStyle {
   writingMode: WritingMode;
   frameDecor: FrameDecor;
   envelopeColor: EnvelopeColor;
+  envelopeRitual: EnvelopeRitual;
   lineSpacing: 'normal' | 'relaxed';
 }
 
@@ -151,6 +153,10 @@ export function isEnvelopeColor(v: string): v is EnvelopeColor {
   return v === 'craft' || v === 'sakura' || v === 'navy' || v === 'sage' || v === 'ivory';
 }
 
+export function isEnvelopeRitual(v: string): v is EnvelopeRitual {
+  return v === 'seal' || v === 'mizuhiki' || v === 'hanabira' || v === 'starlight';
+}
+
 export function appendPhraseToBody(body: string, phrase: string, position: 'start' | 'end' = 'end'): string {
   const trimmed = body.trim();
   if (!trimmed) return phrase;
@@ -172,6 +178,13 @@ export function findTemplateByRecipientAndMood(
     templates.find((item) => item.recipient === recipient) ??
     templates[0]
   );
+}
+
+function defaultRitualForTemplate(template: LetterTemplate): EnvelopeRitual {
+  if (template.mood === 'anniversary' || template.mood === 'yoroshiku') return 'mizuhiki';
+  if (template.theme === 'midnight') return 'starlight';
+  if (template.theme === 'sakura') return 'hanabira';
+  return 'seal';
 }
 
 export function createStateFromTemplate(template: LetterTemplate): LetterState {
@@ -198,6 +211,7 @@ export function createStateFromTemplate(template: LetterTemplate): LetterState {
       writingMode: 'horizontal',
       frameDecor: 'none',
       envelopeColor: theme.env,
+      envelopeRitual: defaultRitualForTemplate(template),
       lineSpacing: 'normal',
     },
     stamps: [],
@@ -232,6 +246,7 @@ export function clampLetterState(state: LetterState): LetterState {
       writingMode: st.writingMode === 'vertical' ? 'vertical' : 'horizontal',
       frameDecor: isFrameDecor(st.frameDecor ?? '') ? st.frameDecor : 'none',
       envelopeColor: isEnvelopeColor(st.envelopeColor ?? '') ? st.envelopeColor : 'craft',
+      envelopeRitual: isEnvelopeRitual(st.envelopeRitual ?? '') ? st.envelopeRitual : 'seal',
       lineSpacing: st.lineSpacing === 'relaxed' ? 'relaxed' : 'normal',
     },
     stamps: (state.stamps || []).slice(0, 12).map((s) => ({

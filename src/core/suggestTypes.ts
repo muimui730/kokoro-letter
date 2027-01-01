@@ -1,0 +1,38 @@
+import type { EnvelopeRitual } from './letter';
+
+export type PolitenessTier = 'casual' | 'polite' | 'formal';
+export type MicroSceneCategory = 'daily' | 'milestone';
+
+export interface MicroSceneItem {
+  id: string;
+  category: MicroSceneCategory;
+  badge: string;
+  label: string;
+  title: string;
+  body: string;
+  psText: string;
+  stamp: string;
+  ritual: EnvelopeRitual;
+}
+
+export interface LetterBalanceScore {
+  gratitude: number;
+  specificity: number;
+  care: number;
+  closing: number;
+}
+
+export interface DiagnosisTip {
+  id: string;
+  axisLabel: string;
+  message: string;
+  actionLabel: string;
+  phrase: string;
+  position: 'start' | 'end';
+}
+
+export interface EpisodeDraftInput {
+  occasion: string;
+  highlight: string;
+  wish: string;
+}

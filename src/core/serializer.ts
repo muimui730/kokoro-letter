@@ -3,6 +3,7 @@ import {
   clampLetterState,
   createStateFromTemplate,
   isEnvelopeColor,
+  isEnvelopeRitual,
   isFontFamilyId,
   isFrameDecor,
   isMoodId,
@@ -92,6 +93,7 @@ export function serializeLetterState(
       safe.style.frameDecor,
       safe.style.envelopeColor,
       safe.style.lineSpacing,
+      safe.style.envelopeRitual,
     ],
     sps: safe.stamps.map((s) => [
       s.id,
@@ -173,7 +175,7 @@ export function deserializeLetterState(
     if (!data || data.v !== 2 || !Array.isArray(data.sty) || data.sty.length < 7) {
       return { ok: false, reason: 'invalid_shape' };
     }
-    const [shape, bgColor, aspectRatio, fontFamily, textColor, fontSize, textAlign, wMode, fDecor, eColor, lSpacing] =
+    const [shape, bgColor, aspectRatio, fontFamily, textColor, fontSize, textAlign, wMode, fDecor, eColor, lSpacing, eRitual] =
       data.sty;
     const normRecipient = typeof data.r === 'string' ? normalizeRecipientId(data.r) : null;
     if (
@@ -205,6 +207,7 @@ export function deserializeLetterState(
         writingMode: wMode === 'vertical' ? 'vertical' : 'horizontal',
         frameDecor: typeof fDecor === 'string' && isFrameDecor(fDecor) ? fDecor : 'none',
         envelopeColor: typeof eColor === 'string' && isEnvelopeColor(eColor) ? eColor : 'craft',
+        envelopeRitual: typeof eRitual === 'string' && isEnvelopeRitual(eRitual) ? eRitual : 'seal',
         lineSpacing: lSpacing === 'relaxed' ? 'relaxed' : 'normal',
       },
       stamps: parseStamps(data.sps),
