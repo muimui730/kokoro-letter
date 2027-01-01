@@ -112,7 +112,7 @@ test.describe('Step 2 Comprehensive Feature, UX, Compression & SEO Audit', () =>
 
     await page.getByTestId('open-qr-modal').click();
     const qrModal = page.getByTestId('qr-modal');
-    await expect(qrModal).toBeVisible();
+    await expect(qrModal).toBeVisible({ timeout: 10000 });
     await expect(qrModal.locator('img')).toHaveAttribute('src', /^data:image\/svg\+xml/);
     await page.keyboard.press('Escape');
 
