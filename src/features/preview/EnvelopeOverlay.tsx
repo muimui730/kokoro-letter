@@ -42,6 +42,48 @@ function triggerOpenVibrate(): void {
   }
 }
 
+function resolveButtonLabel(ritual: EnvelopeRitual, scratchCount: number): string {
+  if (ritual === 'mizuhiki') return '水引をほどいて開く';
+  if (ritual === 'omikuji') return 'おみくじを引いて手紙を開く';
+  if (ritual !== 'scratch') return 'タップして手紙を開く';
+  return scratchCount > 0 ? `あと ${Math.max(0, 3 - scratchCount)} 回こすって開く` : 'スクラッチを削って開く';
+}
+
+interface EnvelopeRitualLayerProps {
+  ritual: EnvelopeRitual;
+  scratchCount: number;
+  omikuji: (typeof OMIKUJI_LIST)[number] | null;
+  onScratchStep: () => void;
+}
+
+function EnvelopeRitualLayer({ ritual, scratchCount, omikuji, onScratchStep }: EnvelopeRitualLayerProps) {
+  if (ritual === 'mizuhiki') return <div className="envelope__mizuhiki" aria-hidden="true" />;
+  if (ritual === 'hanabira') return <div className="envelope__petals" aria-hidden="true" />;
+  if (ritual === 'starlight') return <div className="envelope__stars" aria-hidden="true" />;
+  if (ritual === 'scratch') {
+    return (
+      <button
+        type="button"
+        className={`envelope__scratch envelope__scratch--step-${Math.min(3, scratchCount)}`}
+        data-testid="scratch-pad"
+        aria-label="銀箔をこすって開封する"
+        onClick={onScratchStep}
+        onPointerMove={(e) => {
+          if (e.buttons > 0 || e.pointerType === 'touch') onScratchStep();
+        }}
+      >
+        <span>{scratchCount >= 3 ? '開封！' : `こすって削る (${scratchCount}/3)`}</span>
+      </button>
+    );
+  }
+  if (ritual !== 'omikuji') return null;
+  return (
+    <div className={`envelope__omikuji ${omikuji ? 'envelope__omikuji--drawn' : ''}`} data-testid="omikuji-result" aria-live="polite">
+      {omikuji ? (<><strong>{omikuji.rank}</strong><span>{omikuji.note}</span></>) : <span>🎋 おみくじ付き</span>}
+    </div>
+  );
+}
+
 export function EnvelopeOverlay({
   toName,
   envelopeColor = 'craft',
@@ -64,17 +106,14 @@ export function EnvelopeOverlay({
     playEnvelopeOpenSound(muted);
 
     if (ritual === 'omikuji' && !omikuji) {
-      const idx = Math.floor(Math.random() * OMIKUJI_LIST.length);
-      setOmikuji(OMIKUJI_LIST[idx]);
-    }
-
-    if (prefersReducedMotion()) {
-      setOpening(true);
-      onOpened();
-      return;
+      setOmikuji(OMIKUJI_LIST[Math.floor(Math.random() * OMIKUJI_LIST.length)]);
     }
 
     setOpening(true);
+    if (prefersReducedMotion()) {
+      onOpened();
+      return;
+    }
     setTimeout(onOpened, ritual === 'omikuji' ? 880 : 540);
   }
 
@@ -86,21 +125,8 @@ export function EnvelopeOverlay({
     playScratchTickSound(muted);
     const next = scratchCount + 1;
     setScratchCount(next);
-    if (next >= 3) {
-      handleOpen();
-    }
+    if (next >= 3) handleOpen();
   }
-
-  const buttonLabel =
-    ritual === 'mizuhiki'
-      ? '水引をほどいて開く'
-      : ritual === 'scratch'
-        ? scratchCount > 0
-          ? `あと ${Math.max(0, 3 - scratchCount)} 回こすって開く`
-          : 'スクラッチを削って開く'
-        : ritual === 'omikuji'
-          ? 'おみくじを引いて手紙を開く'
-          : 'タップして手紙を開く';
 
   return (
     <div
@@ -131,39 +157,12 @@ export function EnvelopeOverlay({
             {sealText}
           </span>
         </div>
-        {ritual === 'mizuhiki' && <div className="envelope__mizuhiki" aria-hidden="true" />}
-        {ritual === 'hanabira' && <div className="envelope__petals" aria-hidden="true" />}
-        {ritual === 'starlight' && <div className="envelope__stars" aria-hidden="true" />}
-        {ritual === 'scratch' && (
-          <button
-            type="button"
-            className={`envelope__scratch envelope__scratch--step-${Math.min(3, scratchCount)}`}
-            data-testid="scratch-pad"
-            aria-label="銀箔をこすって開封する"
-            onClick={handleScratchStep}
-            onPointerMove={(e) => {
-              if (e.buttons > 0 || e.pointerType === 'touch') handleScratchStep();
-            }}
-          >
-            <span>{scratchCount >= 3 ? '開封！' : `こすって削る (${scratchCount}/3)`}</span>
-          </button>
-        )}
-        {ritual === 'omikuji' && (
-          <div
-            className={`envelope__omikuji ${omikuji ? 'envelope__omikuji--drawn' : ''}`}
-            data-testid="omikuji-result"
-            aria-live="polite"
-          >
-            {omikuji ? (
-              <>
-                <strong>{omikuji.rank}</strong>
-                <span>{omikuji.note}</span>
-              </>
-            ) : (
-              <span>🎋 おみくじ付き</span>
-            )}
-          </div>
-        )}
+        <EnvelopeRitualLayer
+          ritual={ritual}
+          scratchCount={scratchCount}
+          omikuji={omikuji}
+          onScratchStep={handleScratchStep}
+        />
       </div>
 
       <p className="envelope-stage__title">{RITUAL_TITLES[ritual]}</p>
@@ -175,7 +174,7 @@ export function EnvelopeOverlay({
         data-testid="open-envelope"
         onClick={handleOpen}
       >
-        {buttonLabel}
+        {resolveButtonLabel(ritual, scratchCount)}
       </button>
       <p className="envelope-stage__silent-note">
         電車内でも安心：右上からいつでも消音にできます

@@ -1,0 +1,104 @@
+/* Accessibility utilities, skip link, and Forced Colors Mode support */
+
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+
+.skip-link {
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  z-index: 1000;
+  padding: 10px 16px;
+  border-radius: 10px;
+  border: 2px solid var(--accent);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 800;
+  text-decoration: none;
+  box-shadow: 0 6px 20px rgba(39, 34, 31, 0.22);
+}
+
+.skip-link:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+#main-content:focus {
+  outline: none;
+}
+
+#main-content:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 4px;
+  border-radius: 12px;
+}
+
+@media (forced-colors: active) {
+  :focus-visible,
+  #main-content:focus-visible {
+    outline: 3px solid Highlight;
+    outline-offset: 2px;
+  }
+
+  .skip-link {
+    background: Canvas;
+    color: LinkText;
+    border: 2px solid Highlight;
+    box-shadow: none;
+  }
+
+  .letter-card,
+  .editor-panel,
+  .share-bar,
+  .received-banner,
+  .corrupted-card,
+  .scene-card {
+    background: Canvas;
+    color: CanvasText;
+    border: 1px solid ButtonText;
+    box-shadow: none;
+  }
+
+  .pill,
+  .mood-pill,
+  .btn-share {
+    background: ButtonFace;
+    color: ButtonText;
+    border: 1px solid ButtonText;
+    box-shadow: none;
+  }
+
+  .pill--active,
+  .mood-pill--active,
+  .opt-btn--active {
+    background: Highlight;
+    color: HighlightText;
+    border: 2px solid Highlight;
+  }
+
+  .btn-share:disabled,
+  [aria-disabled='true'] {
+    color: GrayText;
+    border-color: GrayText;
+  }
+
+  a {
+    color: LinkText;
+  }
+
+  .color-dot,
+  .env-dot {
+    forced-color-adjust: none;
+    border: 2px solid ButtonText;
+  }
+}

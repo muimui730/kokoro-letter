@@ -19,7 +19,8 @@ export default defineConfig({
   ],
   build: {
     target: 'es2022',
-    modulePreload: { polyfill: false },
+    cssCodeSplit: false,
+    modulePreload: false,
   },
   worker: {
     format: 'es',

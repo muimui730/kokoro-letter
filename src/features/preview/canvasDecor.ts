@@ -14,6 +14,91 @@ function drawSparkle(ctx: Canvas2DContext, cx: number, cy: number, r: number): v
   ctx.fill();
 }
 
+function drawOuterShapeFrame(ctx: Canvas2DContext, shape: string, textColor: string, w: number, h: number): void {
+  if (shape === 'polaroid') {
+    ctx.fillStyle = SHAPE_TOKENS.polaroidFrame;
+    ctx.fillRect(0, 0, w, 36);
+    ctx.fillRect(0, 0, 36, h);
+    ctx.fillRect(w - 36, 0, 36, h);
+    ctx.fillRect(0, h - 148, w, 148);
+    return;
+  }
+  if (shape === 'airmail') {
+    const colors = SHAPE_TOKENS.airmailColors;
+    for (let i = 0; i * 42 < w - 60; i += 1) {
+      ctx.fillStyle = colors[i % colors.length];
+      ctx.fillRect(34 + i * 42, 26, 28, 12);
+      ctx.fillRect(34 + i * 42, h - 38, 28, 12);
+    }
+    for (let j = 0; j * 42 < h - 80; j += 1) {
+      ctx.fillStyle = colors[(j + 1) % colors.length];
+      ctx.fillRect(26, 44 + j * 42, 12, 28);
+      ctx.fillRect(w - 38, 44 + j * 42, 12, 28);
+    }
+    return;
+  }
+  if (shape === 'goldfoil' || shape === 'kintsugi') {
+    const grad = ctx.createLinearGradient(0, 0, w, h);
+    grad.addColorStop(0, '#B88930');
+    grad.addColorStop(0.32, '#F3DF9F');
+    grad.addColorStop(0.55, SHAPE_TOKENS.goldfoilOuter);
+    grad.addColorStop(0.8, '#F6E6B2');
+    grad.addColorStop(1, '#A97B27');
+    ctx.strokeStyle = grad;
+    ctx.lineWidth = 7;
+    ctx.strokeRect(40, 40, w - 80, h - 80);
+
+    const sheen = ctx.createLinearGradient(0, 0, w, h * 0.65);
+    sheen.addColorStop(0, 'rgba(255, 248, 220, 0)');
+    sheen.addColorStop(0.46, 'rgba(255, 248, 220, 0.14)');
+    sheen.addColorStop(0.54, 'rgba(255, 248, 220, 0)');
+    ctx.fillStyle = sheen;
+    ctx.fillRect(44, 44, w - 88, h - 88);
+    return;
+  }
+  ctx.strokeStyle =
+    shape === 'ribbon'
+      ? SHAPE_TOKENS.ribbonBorder
+      : shape === 'botanical'
+        ? SHAPE_TOKENS.botanicalBorder
+        : `${textColor}33`;
+  ctx.lineWidth = shape === 'ribbon' ? 16 : 4;
+  ctx.strokeRect(40, 40, w - 80, h - 80);
+}
+
+function drawInnerPaperPattern(
+  ctx: Canvas2DContext,
+  shape: string,
+  textColor: string,
+  w: number,
+  h: number,
+  bodyLineYs?: readonly number[]
+): void {
+  if (shape === 'goldfoil') {
+    ctx.strokeStyle = SHAPE_TOKENS.goldfoilInner;
+    ctx.lineWidth = 3;
+    ctx.strokeRect(58, 58, w - 116, h - 116);
+    return;
+  }
+  if (shape !== 'lined') return;
+  ctx.strokeStyle = `${textColor}22`;
+  ctx.lineWidth = 2;
+  const ys =
+    bodyLineYs && bodyLineYs.length > 0
+      ? bodyLineYs.map((y) => y + 12)
+      : Array.from(
+          { length: Math.max(0, Math.floor((h - THEME_TOKENS.padBottom - 320) / 64)) },
+          (_, i) => 320 + i * 64
+        );
+  for (const y of ys) {
+    if (y > h - THEME_TOKENS.padBottom + 16) break;
+    ctx.beginPath();
+    ctx.moveTo(84, y);
+    ctx.lineTo(w - 84, y);
+    ctx.stroke();
+  }
+}
+
 export function drawShapeDecorations(
   ctx: Canvas2DContext,
   state: LetterState,
@@ -23,79 +108,9 @@ export function drawShapeDecorations(
 ): void {
   const { shape, textColor, frameDecor } = state.style;
   ctx.save();
-
-  if (shape === 'polaroid') {
-    ctx.fillStyle = SHAPE_TOKENS.polaroidFrame;
-    ctx.fillRect(0, 0, w, 36);
-    ctx.fillRect(0, 0, 36, h);
-    ctx.fillRect(w - 36, 0, 36, h);
-    ctx.fillRect(0, h - 148, w, 148);
-  } else if (shape === 'airmail') {
-    const colors = SHAPE_TOKENS.airmailColors;
-    const step = 42;
-    for (let i = 0; i * step < w - 60; i += 1) {
-      ctx.fillStyle = colors[i % colors.length];
-      ctx.fillRect(34 + i * step, 26, 28, 12);
-      ctx.fillRect(34 + i * step, h - 38, 28, 12);
-    }
-    for (let j = 0; j * step < h - 80; j += 1) {
-      ctx.fillStyle = colors[(j + 1) % colors.length];
-      ctx.fillRect(26, 44 + j * step, 12, 28);
-      ctx.fillRect(w - 38, 44 + j * step, 12, 28);
-    }
-  } else {
-    const isGold = shape === 'goldfoil' || shape === 'kintsugi';
-    if (isGold) {
-      const grad = ctx.createLinearGradient(0, 0, w, h);
-      grad.addColorStop(0, '#B88930');
-      grad.addColorStop(0.32, '#F3DF9F');
-      grad.addColorStop(0.55, SHAPE_TOKENS.goldfoilOuter);
-      grad.addColorStop(0.8, '#F6E6B2');
-      grad.addColorStop(1, '#A97B27');
-      ctx.strokeStyle = grad;
-      ctx.lineWidth = 7;
-      ctx.strokeRect(40, 40, w - 80, h - 80);
-
-      // Subtle diagonal metallic sheen
-      const sheen = ctx.createLinearGradient(0, 0, w, h * 0.65);
-      sheen.addColorStop(0, 'rgba(255, 248, 220, 0)');
-      sheen.addColorStop(0.46, 'rgba(255, 248, 220, 0.14)');
-      sheen.addColorStop(0.54, 'rgba(255, 248, 220, 0)');
-      ctx.fillStyle = sheen;
-      ctx.fillRect(44, 44, w - 88, h - 88);
-    } else {
-      ctx.strokeStyle =
-        shape === 'ribbon'
-          ? SHAPE_TOKENS.ribbonBorder
-          : shape === 'botanical'
-            ? SHAPE_TOKENS.botanicalBorder
-            : `${textColor}33`;
-      ctx.lineWidth = shape === 'ribbon' ? 16 : 4;
-      ctx.strokeRect(40, 40, w - 80, h - 80);
-    }
-  }
-
-  if (shape === 'goldfoil') {
-    ctx.strokeStyle = SHAPE_TOKENS.goldfoilInner;
-    ctx.lineWidth = 3;
-    ctx.strokeRect(58, 58, w - 116, h - 116);
-  } else if (shape === 'lined') {
-    ctx.strokeStyle = `${textColor}22`;
-    ctx.lineWidth = 2;
-    const ys =
-      bodyLineYs && bodyLineYs.length > 0
-        ? bodyLineYs.map((y) => y + 12)
-        : Array.from(
-            { length: Math.max(0, Math.floor((h - THEME_TOKENS.padBottom - 320) / 64)) },
-            (_, i) => 320 + i * 64
-          );
-    for (const y of ys) {
-      if (y > h - THEME_TOKENS.padBottom + 16) break;
-      ctx.beginPath();
-      ctx.moveTo(84, y);
-      ctx.lineTo(w - 84, y);
-      ctx.stroke();
-    }
+  drawOuterShapeFrame(ctx, shape, textColor, w, h);
+  if (shape === 'goldfoil' || shape === 'lined') {
+    drawInnerPaperPattern(ctx, shape, textColor, w, h, bodyLineYs);
   } else if (shape === 'washi') {
     // Deterministic fine paper fibers + organic grain speckles
     ctx.strokeStyle = `${textColor}14`;

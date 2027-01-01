@@ -195,4 +195,35 @@ test.describe('Step 2 Comprehensive Feature, UX, Compression & SEO Audit', () =>
     expect(pageErrors).toEqual([]);
     await context.close();
   });
+
+  test('Step 3 A11y & Portability: skip link, post-envelope focus, corrupted reason & draft JSON export/import', async ({ page }) => {
+    await page.goto('/');
+    await page.keyboard.press('Tab');
+    await expect(page.getByTestId('skip-link')).toBeFocused();
+
+    await page.getByTestId('hero-demo-envelope').click();
+    await page.getByTestId('open-envelope').click();
+    await expect.poll(async () => page.evaluate(() => document.activeElement?.id)).toBe('main-content');
+
+    await page.getByTestId('open-settings').click();
+    const dlPromise = page.waitForEvent('download');
+    await page.getByTestId('export-draft-json').click();
+    const dl = await dlPromise;
+    const jsonPath = (await dl.path())!;
+    const exported = JSON.parse(await fs.readFile(jsonPath, 'utf-8')) as {
+      draft: { title: string; body: string };
+    };
+    exported.draft.title = 'JSON復元タイトル';
+    exported.draft.body = 'インポートした感謝の手紙です。';
+    await fs.writeFile(jsonPath, JSON.stringify(exported), 'utf-8');
+
+    await page.getByTestId('import-draft-json').setInputFiles(jsonPath);
+    await expect(page.getByTestId('import-draft-status')).toContainText('読み込み');
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('letter-body')).toHaveText('インポートした感謝の手紙です。');
+
+    await page.goto('/#d=broken_payload.deadbeef');
+    await expect(page.getByTestId('corrupted-url-view')).toBeVisible();
+    await expect(page.getByTestId('corrupted-reason')).toBeVisible();
+  });
 });

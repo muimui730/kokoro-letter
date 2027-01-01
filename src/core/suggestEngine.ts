@@ -1,5 +1,6 @@
 import type { LetterState, MoodId, RecipientId } from './letter';
 import { getMonthlySeasonGreeting } from './suggestPoliteness';
+import { countBodyGraphemes } from './textMetrics';
 import type {
   DiagnosisTip,
   EpisodeDraftInput,
@@ -128,7 +129,7 @@ export function analyzeLetterContext(
     !/(ありがとう|感謝|御礼|嬉しい|助かった)/.test(state.body);
   const hasWarmth = /(ありがとう|感謝|御礼|助かった|嬉しい|おめでとう|応援)/.test(text);
   const hasSpecificity =
-    state.body.length >= 58 ||
+    countBodyGraphemes(state.body) >= 58 ||
     /(優しさ|気遣い|丁寧|頑張|笑顔|素敵|助けて|気にかけて|支えて|言葉|あのとき)/.test(state.body);
   const hasLowBurden = /(返信|お返事|気遣い|無理|ゆっくり|マイペース|ご自愛|休んで)/.test(text);
 

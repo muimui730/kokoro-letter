@@ -4,7 +4,7 @@ import type { LetterState, LetterTemplate } from '../../core/letter';
 export function useRouteSeo(
   title: string,
   onHydrateSharedState: (state: LetterState) => void,
-  onCorruptedUrl: () => void
+  onCorruptedUrl: (reason?: string) => void
 ): void {
   useEffect(() => {
     document.title = title;
@@ -20,7 +20,7 @@ export function useRouteSeo(
         hydrateHashToStateAsync(window.location.hash, tplMod.default as LetterTemplate[]).then((res) => {
           if (!res) return;
           if (res.ok) onHydrateSharedState(res.state);
-          else onCorruptedUrl();
+          else onCorruptedUrl(res.reason);
         })
       );
     };

@@ -90,46 +90,82 @@ export function serializeV2Payload(safe: LetterState): CompactPayload {
   };
 }
 
+function strOr(val: unknown, fallback = ''): string {
+  return typeof val === 'string' ? val : fallback;
+}
+
+function optEnum<T extends string>(val: unknown, fallback: T, check: (v: string) => v is T): T {
+  if (typeof val === 'string' && check(val)) return val;
+  return fallback;
+}
+
+function buildV2Style(sty: (string | number)[]): LetterState['style'] | null {
+  const [shape, bgColor, aspectRatio, fontFamily, textColor, fontSize, textAlign, wMode, fDecor, eColor, lSpacing, eRitual] = sty;
+  if (typeof shape !== 'string' || !isPaperShape(shape)) return null;
+  if (typeof fontFamily !== 'string' || !isFontFamilyId(fontFamily)) return null;
+
+  return {
+    shape,
+    bgColor: strOr(bgColor, '#FFF8F6'),
+    aspectRatio: aspectRatio === '1:1' ? '1:1' : '3:4',
+    fontFamily,
+    textColor: strOr(textColor, '#352627'),
+    fontSize: typeof fontSize === 'number' ? fontSize : 16,
+    textAlign: textAlign === 'center' ? 'center' : 'left',
+    writingMode: wMode === 'vertical' ? 'vertical' : 'horizontal',
+    frameDecor: optEnum(fDecor, 'none', isFrameDecor),
+    envelopeColor: optEnum(eColor, 'craft', isEnvelopeColor),
+    envelopeRitual: optEnum(eRitual, 'seal', isEnvelopeRitual),
+    lineSpacing: lSpacing === 'relaxed' ? 'relaxed' : 'normal',
+  };
+}
+
 export function deserializeV2Payload(parsed: unknown): LetterState | null {
   const data = parsed as Partial<CompactPayload>;
   if (!data || data.v !== 2 || !Array.isArray(data.sty) || data.sty.length < 7) return null;
-  const [shape, bgColor, aspectRatio, fontFamily, textColor, fontSize, textAlign, wMode, fDecor, eColor, lSpacing, eRitual] =
-    data.sty;
   const normRecipient = typeof data.r === 'string' ? normalizeRecipientId(data.r) : null;
-  if (
-    !normRecipient || typeof data.m !== 'string' || !isMoodId(data.m) ||
-    typeof shape !== 'string' || !isPaperShape(shape) ||
-    typeof fontFamily !== 'string' || !isFontFamilyId(fontFamily)
-  ) {
-    return null;
-  }
+  if (!normRecipient || typeof data.m !== 'string' || !isMoodId(data.m)) return null;
+  const style = buildV2Style(data.sty);
+  if (!style) return null;
 
   return clampLetterState({
-    templateId: typeof data.tid === 'string' ? data.tid : 'custom',
+    templateId: strOr(data.tid, 'custom'),
     recipient: normRecipient,
     mood: data.m,
-    toName: typeof data.to === 'string' ? data.to : '',
-    title: typeof data.t === 'string' ? data.t : '',
-    body: typeof data.b === 'string' ? data.b : '',
-    fromName: typeof data.fr === 'string' ? data.fr : '',
-    psText: typeof data.ps === 'string' ? data.ps : '',
-    stamp: typeof data.st === 'string' ? data.st : '感謝',
-    style: {
-      shape,
-      bgColor: typeof bgColor === 'string' ? bgColor : '#FFF8F6',
-      aspectRatio: aspectRatio === '1:1' ? '1:1' : '3:4',
-      fontFamily,
-      textColor: typeof textColor === 'string' ? textColor : '#352627',
-      fontSize: typeof fontSize === 'number' ? fontSize : 16,
-      textAlign: textAlign === 'center' ? 'center' : 'left',
-      writingMode: wMode === 'vertical' ? 'vertical' : 'horizontal',
-      frameDecor: typeof fDecor === 'string' && isFrameDecor(fDecor) ? fDecor : 'none',
-      envelopeColor: typeof eColor === 'string' && isEnvelopeColor(eColor) ? eColor : 'craft',
-      envelopeRitual: typeof eRitual === 'string' && isEnvelopeRitual(eRitual) ? eRitual : 'seal',
-      lineSpacing: lSpacing === 'relaxed' ? 'relaxed' : 'normal',
-    },
+    toName: strOr(data.to),
+    title: strOr(data.t),
+    body: strOr(data.b),
+    fromName: strOr(data.fr),
+    psText: strOr(data.ps),
+    stamp: strOr(data.st, '感謝'),
+    style,
     stamps: parseStamps(data.sps),
   });
+}
+
+function parseLegacyFields(parsed: unknown): {
+  recipient: NonNullable<ReturnType<typeof normalizeRecipientId>>;
+  toName: string;
+  title: string;
+  body: string;
+  fromName: string;
+  theme: ThemeId;
+  stamp: string;
+} | null {
+  if (!Array.isArray(parsed) || parsed.length < 7) return null;
+  const [recipient, toName, title, body, fromName, theme, stamp] = parsed;
+  const normRecipient = typeof recipient === 'string' ? normalizeRecipientId(recipient) : null;
+  const allStrings = [toName, title, body, fromName, stamp].every((v) => typeof v === 'string');
+  if (!normRecipient || !allStrings || typeof theme !== 'string' || !isThemeId(theme)) return null;
+  return {
+    recipient: normRecipient,
+    toName: toName as string,
+    title: title as string,
+    body: body as string,
+    fromName: fromName as string,
+    theme: theme as ThemeId,
+    stamp: stamp as string,
+  };
 }
 
 export function decodeLegacyTokenToState(token: string): LetterState | null {
@@ -137,29 +173,9 @@ export function decodeLegacyTokenToState(token: string): LetterState | null {
   try {
     const raw = lz.decompressFromEncodedURIComponent(token);
     if (!raw) return null;
-    const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed) || parsed.length < 7) return null;
-    const [recipient, toName, title, body, fromName, theme, stamp] = parsed;
-    const normRecipient = typeof recipient === 'string' ? normalizeRecipientId(recipient) : null;
-    if (
-      !normRecipient || typeof toName !== 'string' || typeof title !== 'string' ||
-      typeof body !== 'string' || typeof fromName !== 'string' ||
-      typeof theme !== 'string' || !isThemeId(theme) || typeof stamp !== 'string'
-    ) {
-      return null;
-    }
-    return createStateFromTemplate({
-      id: 'legacy',
-      recipient: normRecipient,
-      mood: 'thanks',
-      label: 'legacy',
-      toName,
-      title,
-      body,
-      fromName,
-      theme: theme as ThemeId,
-      stamp,
-    });
+    const fields = parseLegacyFields(JSON.parse(raw));
+    if (!fields) return null;
+    return createStateFromTemplate({ id: 'legacy', mood: 'thanks', label: 'legacy', ...fields });
   } catch {
     return null;
   }

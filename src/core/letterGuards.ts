@@ -64,9 +64,40 @@ function clampNum(value: number, min: number, max: number, fallback: number): nu
   return Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : fallback;
 }
 
-export function clampLetterState(state: LetterState): LetterState {
+function pickValid<T extends string>(val: unknown, fallback: T, check: (v: string) => v is T): T {
+  if (typeof val === 'string' && check(val)) return val;
+  return fallback;
+}
+
+function clampPaperStyle(st: LetterState['style']): LetterState['style'] {
   const hexRe = /^#[0-9A-Fa-f]{6}$/;
-  const st = state.style;
+  const ratio = st.aspectRatio === '1:1' || st.aspectRatio === '9:16' ? st.aspectRatio : '3:4';
+  return {
+    shape: pickValid(st.shape, 'rounded', isPaperShape),
+    bgColor: hexRe.test(st.bgColor) ? st.bgColor : '#FFF8F6',
+    aspectRatio: ratio,
+    fontFamily: pickValid(st.fontFamily, 'mincho', isFontFamilyId),
+    textColor: hexRe.test(st.textColor) ? st.textColor : '#352627',
+    fontSize: clampNum(st.fontSize, 14, 28, 16),
+    textAlign: st.textAlign === 'center' ? 'center' : 'left',
+    writingMode: st.writingMode === 'vertical' ? 'vertical' : 'horizontal',
+    frameDecor: pickValid(st.frameDecor, 'none', isFrameDecor),
+    envelopeColor: pickValid(st.envelopeColor, 'craft', isEnvelopeColor),
+    envelopeRitual: pickValid(st.envelopeRitual, 'seal', isEnvelopeRitual),
+    sealMark: st.sealMark ? st.sealMark.trim().slice(0, 2) : undefined,
+    lineSpacing: st.lineSpacing === 'relaxed' ? 'relaxed' : 'normal',
+  };
+}
+
+function clampRelayEntries(entries: LetterState['relayEntries']): LetterState['relayEntries'] {
+  if (!entries?.length) return undefined;
+  return entries.slice(0, 6).map((r) => ({
+    fromName: (r.fromName || 'ゲスト').slice(0, 20),
+    message: (r.message || '').slice(0, 120),
+  }));
+}
+
+export function clampLetterState(state: LetterState): LetterState {
   return {
     templateId: (state.templateId || 'custom').slice(0, 64),
     recipient: normalizeRecipientId(state.recipient) ?? 'partner',
@@ -77,21 +108,7 @@ export function clampLetterState(state: LetterState): LetterState {
     fromName: state.fromName.slice(0, 60),
     psText: (state.psText ?? '').slice(0, 140),
     stamp: (state.stamp || '感謝').slice(0, 4),
-    style: {
-      shape: isPaperShape(st.shape) ? st.shape : 'rounded',
-      bgColor: hexRe.test(st.bgColor) ? st.bgColor : '#FFF8F6',
-      aspectRatio: st.aspectRatio === '1:1' ? '1:1' : st.aspectRatio === '9:16' ? '9:16' : '3:4',
-      fontFamily: isFontFamilyId(st.fontFamily) ? st.fontFamily : 'mincho',
-      textColor: hexRe.test(st.textColor) ? st.textColor : '#352627',
-      fontSize: clampNum(st.fontSize, 14, 28, 16),
-      textAlign: st.textAlign === 'center' ? 'center' : 'left',
-      writingMode: st.writingMode === 'vertical' ? 'vertical' : 'horizontal',
-      frameDecor: isFrameDecor(st.frameDecor ?? '') ? st.frameDecor : 'none',
-      envelopeColor: isEnvelopeColor(st.envelopeColor ?? '') ? st.envelopeColor : 'craft',
-      envelopeRitual: isEnvelopeRitual(st.envelopeRitual ?? '') ? st.envelopeRitual : 'seal',
-      sealMark: st.sealMark ? st.sealMark.trim().slice(0, 2) : undefined,
-      lineSpacing: st.lineSpacing === 'relaxed' ? 'relaxed' : 'normal',
-    },
+    style: clampPaperStyle(state.style),
     stamps: (state.stamps || []).slice(0, 12).map((s) => ({
       id: s.id.slice(0, 32),
       stampId: s.stampId,
@@ -100,12 +117,7 @@ export function clampLetterState(state: LetterState): LetterState {
       scale: clampNum(s.scale, 0.5, 2.0, 1.0),
       rotate: clampNum(s.rotate ?? 0, -45, 45, 0),
     })),
-    relayEntries: state.relayEntries?.length
-      ? state.relayEntries.slice(0, 6).map((r) => ({
-          fromName: (r.fromName || 'ゲスト').slice(0, 20),
-          message: (r.message || '').slice(0, 120),
-        }))
-      : undefined,
+    relayEntries: clampRelayEntries(state.relayEntries),
   };
 }
 

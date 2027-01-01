@@ -26,6 +26,45 @@ function toPoliteVerb(basic: string): string | null {
   return mapped ? `${basic.slice(0, -1)}${mapped}ます` : null;
 }
 
+function findTokenPoliteIssue(
+  text: string,
+  tok: ProofreadToken,
+  next: ProofreadToken | undefined
+): ProofreadIssue | null {
+  const atBoundary = !next || /^[。！!\n]$/.test(next.surface_form);
+  if (!atBoundary || tok.conjugated_form !== '基本形') return null;
+  const start = Math.max(0, (tok.word_position ?? 1) - 1);
+  const end = start + tok.surface_form.length;
+  if (text.slice(start, end) !== tok.surface_form) return null;
+
+  if (tok.pos === '形容詞') {
+    return {
+      id: `polite-adj-${start}`,
+      kind: 'tone',
+      start,
+      end,
+      original: tok.surface_form,
+      replacement: `${tok.surface_form}です`,
+      message: `文末を丁寧な「${tok.surface_form}です」に整えられます`,
+    };
+  }
+  if (tok.pos === '動詞' && tok.basic_form) {
+    const polite = toPoliteVerb(tok.basic_form);
+    if (polite && polite !== tok.surface_form) {
+      return {
+        id: `polite-v-${start}`,
+        kind: 'tone',
+        start,
+        end,
+        original: tok.surface_form,
+        replacement: polite,
+        message: `文末を丁寧な「${polite}」に整えられます`,
+      };
+    }
+  }
+  return null;
+}
+
 export function suggestPoliteConversions(
   text: string,
   tokens?: readonly ProofreadToken[]
@@ -33,38 +72,8 @@ export function suggestPoliteConversions(
   const issues: ProofreadIssue[] = [];
   if (tokens && tokens.length > 0) {
     for (let i = 0; i < tokens.length; i += 1) {
-      const tok = tokens[i];
-      const next = tokens[i + 1];
-      const atBoundary = !next || /^[。！!\n]$/.test(next.surface_form);
-      if (!atBoundary) continue;
-      const start = Math.max(0, (tok.word_position ?? 1) - 1);
-      const end = start + tok.surface_form.length;
-      if (text.slice(start, end) !== tok.surface_form) continue;
-
-      if (tok.pos === '形容詞' && tok.conjugated_form === '基本形') {
-        issues.push({
-          id: `polite-adj-${start}`,
-          kind: 'tone',
-          start,
-          end,
-          original: tok.surface_form,
-          replacement: `${tok.surface_form}です`,
-          message: `文末を丁寧な「${tok.surface_form}です」に整えられます`,
-        });
-      } else if (tok.pos === '動詞' && tok.conjugated_form === '基本形' && tok.basic_form) {
-        const polite = toPoliteVerb(tok.basic_form);
-        if (polite && polite !== tok.surface_form) {
-          issues.push({
-            id: `polite-v-${start}`,
-            kind: 'tone',
-            start,
-            end,
-            original: tok.surface_form,
-            replacement: polite,
-            message: `文末を丁寧な「${polite}」に整えられます`,
-          });
-        }
-      }
+      const issue = findTokenPoliteIssue(text, tokens[i], tokens[i + 1]);
+      if (issue) issues.push(issue);
     }
     return issues;
   }
@@ -74,14 +83,13 @@ export function suggestPoliteConversions(
     let m = regex.exec(text);
     while (m) {
       const start = m.index;
-      const original = m[0];
-      if (!hasOverlap(issues, start, start + original.length)) {
+      if (!hasOverlap(issues, start, start + m[0].length)) {
         issues.push({
           id: `polite-fb-${start}`,
           kind: 'tone',
           start,
-          end: start + original.length,
-          original,
+          end: start + m[0].length,
+          original: m[0],
           replacement,
           message: `文末を丁寧な「${replacement}」に整えられます`,
         });
@@ -175,64 +183,69 @@ export function collectQuietModeIssues(
   return collectKeywordReplacements(text, pairs, 'quiet', existing);
 }
 
-export function collectMonotoneAndRepeatIssues(
-  text: string,
-  tokens?: readonly ProofreadToken[]
-): ProofreadIssue[] {
-  const issues: ProofreadIssue[] = [];
+function detectMonotoneRun(text: string): ProofreadIssue | null {
   const sentences = text.split(/[。！？!\n]+/).map((s) => s.trim()).filter(Boolean);
   let runType: 'masu' | 'desu' | null = null;
   let runCount = 0;
 
   for (const s of sentences) {
     const kind = /(?:ます|ました)$/.test(s) ? 'masu' : /(?:です|でした)$/.test(s) ? 'desu' : null;
-    if (kind && kind === runType) {
-      runCount += 1;
-      if (runCount === 3) {
-        const label = kind === 'masu' ? '〜ます' : '〜です';
-        issues.push({
-          id: `monotone-${kind}`,
-          kind: 'monotone',
-          start: Math.max(0, text.indexOf(s)),
-          end: Math.max(0, text.indexOf(s)),
-          original: '',
-          replacement: '',
-          message: `文末「${label}」が3回以上続いています。体言止めや別の結びを混ぜると自然なリズムになります。`,
-        });
-        break;
-      }
-    } else {
-      runType = kind;
-      runCount = kind ? 1 : 0;
+    runCount = kind && kind === runType ? runCount + 1 : kind ? 1 : 0;
+    runType = kind;
+    if (runCount === 3 && kind) {
+      const label = kind === 'masu' ? '〜ます' : '〜です';
+      const idx = Math.max(0, text.indexOf(s));
+      return {
+        id: `monotone-${kind}`,
+        kind: 'monotone',
+        start: idx,
+        end: idx,
+        original: '',
+        replacement: '',
+        message: `文末「${label}」が3回以上続いています。体言止めや別の結びを混ぜると自然なリズムになります。`,
+      };
     }
   }
+  return null;
+}
 
-  if (tokens && tokens.length > 0) {
-    const lastPos = new Map<string, number>();
-    const reported = new Set<string>();
-    for (const tok of tokens) {
-      if (tok.pos !== '名詞' && tok.pos !== '動詞' && tok.pos !== '形容詞') continue;
-      const word = tok.basic_form && tok.basic_form !== '*' ? tok.basic_form : tok.surface_form;
-      if (word.length < 2 || IGNORED_REPEAT_WORDS.has(word) || reported.has(word)) continue;
-      const pos = Math.max(0, (tok.word_position ?? 1) - 1);
-      const prev = lastPos.get(word);
-      if (prev !== undefined && pos - prev <= 20) {
-        reported.add(word);
-        issues.push({
-          id: `wrep-${pos}-${word}`,
-          kind: 'word_repeat',
-          start: pos,
-          end: pos,
-          original: '',
-          replacement: '',
-          message: `「${word}」が近くで繰り返されています。言い換えると読みやすくなります。`,
-        });
-      }
-      lastPos.set(word, pos);
+function detectRepeatedWords(tokens?: readonly ProofreadToken[]): ProofreadIssue[] {
+  if (!tokens?.length) return [];
+  const issues: ProofreadIssue[] = [];
+  const lastPos = new Map<string, number>();
+  const reported = new Set<string>();
+  const targets = new Set(['名詞', '動詞', '形容詞']);
+
+  for (const tok of tokens) {
+    if (!targets.has(tok.pos)) continue;
+    const word = tok.basic_form && tok.basic_form !== '*' ? tok.basic_form : tok.surface_form;
+    if (word.length < 2 || IGNORED_REPEAT_WORDS.has(word) || reported.has(word)) continue;
+    const pos = Math.max(0, (tok.word_position ?? 1) - 1);
+    const prev = lastPos.get(word);
+    if (prev !== undefined && pos - prev <= 20) {
+      reported.add(word);
+      issues.push({
+        id: `wrep-${pos}-${word}`,
+        kind: 'word_repeat',
+        start: pos,
+        end: pos,
+        original: '',
+        replacement: '',
+        message: `「${word}」が近くで繰り返されています。言い換えると読みやすくなります。`,
+      });
     }
+    lastPos.set(word, pos);
   }
-
   return issues;
+}
+
+export function collectMonotoneAndRepeatIssues(
+  text: string,
+  tokens?: readonly ProofreadToken[]
+): ProofreadIssue[] {
+  const monotone = detectMonotoneRun(text);
+  const repeats = detectRepeatedWords(tokens);
+  return monotone ? [monotone, ...repeats] : repeats;
 }
 
 export function collectMorphProofreadIssues(

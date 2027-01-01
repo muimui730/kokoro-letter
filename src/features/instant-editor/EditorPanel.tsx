@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { getContrastRatio, isContrastReadable, suggestReadableTextColor } from '../../core/contrast';
 import { withBase } from '../../core/basePath';
+import { countBodyGraphemes } from '../../core/textMetrics';
 import type { EnvelopeRitual, LetterState, PaperStyle } from '../../core/letter';
 import type { CuratedSample } from '../../core/seoRoutes';
 import { applyProofreadFix, type ProofreadIssue } from '../../core/proofreadTypes';
@@ -81,7 +82,7 @@ export function EditorPanel({
   }, [state.templateId, state.recipient, state.mood, history.reset]);
 
   const keyboardOffset = useVisualViewportOffset();
-  const charCount = Array.from(state.body.replace(/\s/g, '')).length;
+  const charCount = countBodyGraphemes(state.body);
   const readingSeconds = charCount === 0 ? 0 : Math.max(5, Math.ceil(charCount / 7));
 
   const { issues, analyzerReady } = useProofreader({

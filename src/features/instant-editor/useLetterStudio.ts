@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import {
   createStateFromTemplate,
   findTemplateByRecipientAndMood,
@@ -9,7 +9,10 @@ import {
   type RecipientId,
   type StampInstance,
 } from '../../core/letter';
-import { useDraftSync } from './useDraftSync';
+import { loadDraftStorage, useDraftSync } from './useDraftSync';
+
+const loadTemplates = () =>
+  import('../../generated/templates.baked.json').then((m) => m.default as LetterTemplate[]);
 
 export type ViewMode = 'write' | 'envelope' | 'received' | 'corrupted';
 
@@ -25,35 +28,39 @@ export const DEFAULT_SETTINGS: AppSettings = {
   checkToneConsistency: false,
 };
 
+const clearLocationHash = () => {
+  if (window.location.hash) window.history.replaceState(null, '', window.location.pathname);
+};
+
 export function useLetterStudio(initialTemplate: LetterTemplate) {
-  const [catalog, setCatalog] = useState<readonly LetterTemplate[]>([initialTemplate]);
   const [state, setState] = useState<LetterState>(() => createStateFromTemplate(initialTemplate));
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
   const [viewMode, setViewMode] = useState<ViewMode>('write');
-  const [isSelfPreviewEnvelope, setIsSelfPreviewEnvelope] = useState(false);
+  const [corruptedReason, setCorruptedReason] = useState<string | undefined>(undefined);
+  const selfPreviewRef = useRef(false);
   const [selectedStampId, setSelectedStampId] = useState<string | null>(null);
 
   useDraftSync(initialTemplate, state, viewMode, setState, setSettings);
 
-  const loadFullCatalog = useCallback(async (): Promise<readonly LetterTemplate[]> => {
-    if (catalog.length >= 40) return catalog;
-    const mod = await import('../../generated/templates.baked.json');
-    const loaded = mod.default as LetterTemplate[];
-    setCatalog(loaded);
-    return loaded;
-  }, [catalog]);
+  const resetToMode = useCallback((mode: ViewMode, reason?: string) => {
+    setCorruptedReason(reason);
+    setSelectedStampId(null);
+    selfPreviewRef.current = false;
+    setViewMode(mode);
+  }, []);
 
   const handleHydrateShared = useCallback((shared: LetterState) => {
     setState(shared);
-    setSelectedStampId(null);
-    setIsSelfPreviewEnvelope(false);
-    setViewMode('envelope');
-  }, []);
+    resetToMode('envelope');
+  }, [resetToMode]);
 
-  const handleCorruptedUrl = useCallback(() => setViewMode('corrupted'), []);
+  const handleCorruptedUrl = useCallback(
+    (reason?: string) => resetToMode('corrupted', reason),
+    [resetToMode]
+  );
 
   function pickAndApply(pick: (list: readonly LetterTemplate[]) => LetterTemplate | undefined): void {
-    void loadFullCatalog().then((list) => {
+    void loadTemplates().then((list) => {
       const tpl = pick(list);
       if (!tpl) return;
       setState((prev) => ({
@@ -88,46 +95,50 @@ export function useLetterStudio(initialTemplate: LetterTemplate) {
   }
 
   function previewEnvelope(): void {
-    setIsSelfPreviewEnvelope(true);
+    selfPreviewRef.current = true;
     setViewMode('envelope');
   }
 
   function finishEnvelopeOpen(): void {
-    setViewMode(isSelfPreviewEnvelope ? 'write' : 'received');
-    setIsSelfPreviewEnvelope(false);
+    setViewMode(selfPreviewRef.current ? 'write' : 'received');
+    selfPreviewRef.current = false;
+    if (typeof document !== 'undefined') {
+      requestAnimationFrame(() => document.getElementById('main-content')?.focus({ preventScroll: true }));
+    }
   }
 
   function startQuickReply(): void {
-    if (window.location.hash) window.history.replaceState(null, '', window.location.pathname);
+    clearLocationHash();
     void import('../../core/letterGuards').then(({ buildQuickReplyState }) => {
       setState((prev) => buildQuickReplyState(prev));
-      setSelectedStampId(null);
-      setIsSelfPreviewEnvelope(false);
-      setViewMode('write');
+      resetToMode('write');
     });
   }
 
   function resetToWrite(): void {
-    if (window.location.hash) window.history.replaceState(null, '', window.location.pathname);
+    clearLocationHash();
     setState(createStateFromTemplate(initialTemplate));
-    setSelectedStampId(null);
-    setIsSelfPreviewEnvelope(false);
-    setViewMode('write');
-    void import('../settings/draftStorage').then(({ clearDraftFromIdb }) => clearDraftFromIdb());
+    resetToMode('write');
+    void loadDraftStorage().then(({ clearDraftFromIdb }) => clearDraftFromIdb());
   }
 
   function updateSettings(patch: Partial<AppSettings>): void {
     setSettings((prev) => {
       const next = { ...prev, ...patch };
-      void import('../settings/draftStorage').then(({ saveSettingsToIdb }) => saveSettingsToIdb(next));
+      void loadDraftStorage().then(({ saveSettingsToIdb }) => saveSettingsToIdb(next));
       return next;
     });
   }
 
+  function importDraft(draft: LetterState): void {
+    setState(draft);
+    resetToMode('write');
+  }
+
   return {
-    state, settings, viewMode, selectedStampId, setSelectedStampId,
+    state, settings, viewMode, corruptedReason, selectedStampId, setSelectedStampId,
     handleHydrateShared, handleCorruptedUrl, selectRecipient, selectMood, pickRandomTemplate,
     patchState, updateStyle, updateStamps, previewEnvelope, finishEnvelopeOpen,
-    startQuickReply, resetToWrite, updateSettings,
+    startQuickReply, resetToWrite, updateSettings, importDraft,
   };
 }

@@ -14,6 +14,24 @@ interface LetterCanvasProps {
   onPreviewEnvelope?: () => void;
 }
 
+const RATIO_CLASS_MAP: Record<string, string> = {
+  '1:1': 'letter-card--square',
+  '9:16': 'letter-card--story aspect-9-16',
+  '3:4': 'letter-card--portrait',
+};
+
+function buildCardClass(style: LetterState['style']): string {
+  return [
+    'letter-card',
+    `letter-card--${style.shape}`,
+    RATIO_CLASS_MAP[style.aspectRatio] ?? 'letter-card--portrait',
+    style.writingMode === 'vertical' ? 'letter-card--vertical' : '',
+    style.frameDecor !== 'none' ? `letter-card--decor-${style.frameDecor}` : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+}
+
 export function LetterCanvas({
   state, readOnly = false, hydrated = false, selectedStampId, onSelectStamp, onUpdateStamps, onPreviewEnvelope,
 }: LetterCanvasProps) {
@@ -28,24 +46,13 @@ export function LetterCanvas({
     '--paper-line': style.lineSpacing === 'relaxed' ? '2.15' : '1.82',
   } as CSSProperties;
 
-  const ratioClass =
-    style.aspectRatio === '1:1'
-      ? 'letter-card--square'
-      : style.aspectRatio === '9:16'
-        ? 'letter-card--story aspect-9-16'
-        : 'letter-card--portrait';
-
-  const shapeClass = [
-    'letter-card', `letter-card--${style.shape}`,
-    ratioClass,
-    style.writingMode === 'vertical' ? 'letter-card--vertical' : '',
-    style.frameDecor !== 'none' ? `letter-card--decor-${style.frameDecor}` : '',
-  ].filter(Boolean).join(' ');
+  const sealText = (state.stamp || '感謝').slice(0, 2);
+  const actionsPh = <div className="letter-card__actions letter-card__actions--placeholder" />;
 
   return (
     <article
       ref={cardRef}
-      className={shapeClass}
+      className={buildCardClass(style)}
       style={cardStyle}
       data-testid="letter-preview"
       data-bg-color={style.bgColor.toUpperCase()}
@@ -73,15 +80,15 @@ export function LetterCanvas({
 
       <footer className="letter-card__footer">
         <span className="letter-card__from">{state.fromName || '心をこめて'}</span>
-        <span className="letter-card__stamp" aria-label={`印鑑 ${state.stamp || '感謝'}`}>{(state.stamp || '感謝').slice(0, 2)}</span>
+        <span className="letter-card__stamp" aria-label={`印鑑 ${sealText}`}>{sealText}</span>
       </footer>
 
       {hydrated ? (
-        <Suspense fallback={<div className="letter-card__actions letter-card__actions--placeholder" />}>
+        <Suspense fallback={actionsPh}>
           <LetterCanvasActions state={state} readOnly={readOnly} onPreviewEnvelope={onPreviewEnvelope} />
         </Suspense>
       ) : (
-        <div className="letter-card__actions letter-card__actions--placeholder" />
+        actionsPh
       )}
     </article>
   );

@@ -1,5 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { withBase } from '../../core/basePath';
+import type { LetterState } from '../../core/letterTypes';
+import { exportDraftJson, parseImportedDraftJson } from './draftPortability';
 import type { AppSettings } from './draftStorage';
 
 interface SettingsModalProps {
@@ -7,6 +9,8 @@ interface SettingsModalProps {
   onUpdate: (patch: Partial<AppSettings>) => void;
   onClearDraft: () => void;
   onClose: () => void;
+  currentState?: LetterState;
+  onImportDraft?: (draft: LetterState) => void;
 }
 
 function isOutsideRect(e: React.PointerEvent<HTMLDialogElement>, el: HTMLDialogElement): boolean {
@@ -31,10 +35,14 @@ export function SettingsModal({
   onUpdate,
   onClearDraft,
   onClose,
+  currentState,
+  onImportDraft,
 }: SettingsModalProps) {
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const pressedOutsideRef = useRef(false);
+  const importInputId = useId();
   const [darkMode, setDarkMode] = useState<boolean>(readInitialDarkMode);
+  const [importStatus, setImportStatus] = useState<string>('');
 
   useEffect(() => {
     const el = dialogRef.current;
@@ -60,6 +68,33 @@ export function SettingsModal({
     onClose();
     if (typeof window !== 'undefined' && typeof window.print === 'function') {
       setTimeout(() => window.print(), 60);
+    }
+  }
+
+  function handleExportDraft(): void {
+    if (!currentState) {
+      setImportStatus('保存できる下書きが見つかりませんでした。');
+      return;
+    }
+    exportDraftJson(currentState);
+    setImportStatus('下書きをJSONファイルとして保存しました。');
+  }
+
+  async function handleImportFileChange(e: React.ChangeEvent<HTMLInputElement>): Promise<void> {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const rawText = await file.text();
+      const result = parseImportedDraftJson(rawText);
+      if (!result.ok) {
+        setImportStatus(`読み込み失敗：${result.error}`);
+        return;
+      }
+      onImportDraft?.(result.draft);
+      setImportStatus('JSONから下書きを読み込みました。');
+    } catch {
+      setImportStatus('ファイルの読み込みに失敗しました。');
     }
   }
 
@@ -148,8 +183,34 @@ export function SettingsModal({
         </div>
 
         <div className="settings-section">
+          <h3>下書きのバックアップ・移行（JSON）</h3>
           <p className="settings-note">
             下書きはお使いの端末内の IndexedDB に保存され、外部サーバーへ送信されません（iOS Safari の ITP により7日間アクセスがないと自動削除される場合があります）。
+          </p>
+          <div className="sheet-grid">
+            <button
+              type="button"
+              className="opt-btn"
+              data-testid="export-draft-json"
+              disabled={!currentState}
+              onClick={handleExportDraft}
+            >
+              下書きをJSONで保存
+            </button>
+            <label htmlFor={importInputId} className="opt-btn">
+              JSONから下書きを読み込む
+            </label>
+            <input
+              id={importInputId}
+              type="file"
+              accept="application/json,.json"
+              className="visually-hidden"
+              data-testid="import-draft-json"
+              onChange={(e) => void handleImportFileChange(e)}
+            />
+          </div>
+          <p className="settings-note" role="status" aria-live="polite" data-testid="import-draft-status">
+            {importStatus}
           </p>
           <button
             type="button"

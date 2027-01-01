@@ -21,12 +21,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
 
       - name: Install dependencies
@@ -37,11 +37,28 @@ jobs:
           NEON_DEV_READONLY_URL: ${{ secrets.NEON_DEV_READONLY_URL }}
         run: npm run bake
 
+      - name: Lint, typecheck & unit tests
+        run: |
+          npm run lint
+          npx tsc --noEmit
+          npm run test:unit
+
+      - name: Optimize SVG assets
+        run: node scripts/optimize-assets.mjs
+
       - name: Build root bundle & run Playwright audit
         run: |
           npm run build
-          npx playwright install chromium
+          npx playwright install --with-deps chromium webkit
           npx playwright test
+
+      - name: Deploy to Cloudflare Pages (optional)
+        if: ${{ github.ref == 'refs/heads/main' && github.event_name == 'push' && secrets.CLOUDFLARE_API_TOKEN != '' }}
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy dist --project-name=kokoro-letter
 
       - name: Build production GitHub Pages bundle
         if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
@@ -56,28 +73,27 @@ jobs:
         run: |
           test -f dist/index.html
           test -f dist/404.html
-          test -f dist/partner/index.html
-          test -f dist/friend/index.html
-          test -f dist/family/index.html
-          test -f dist/cheer/index.html
-          test -f dist/yoroshiku/index.html
-          test -f dist/sorry/index.html
-          test -f dist/anniversary/index.html
-          test -f dist/parents/index.html
-          test -f dist/work/index.html
+          for route in \
+            partner friend family cheer yoroshiku sorry anniversary parents work \
+            birthday soubetsu uchiiwai oshikatsu mother father keiro sotsugyo nengajo omimai; do
+            test -f "dist/${route}/index.html"
+          done
           test -f dist/sitemap.xml
           test -f dist/robots.txt
           test -f dist/ogp.png
+          test -f dist/ogp/birthday.png
+          test -f dist/manifest.webmanifest
+          test -f dist/sw.js
           find dist -name '*.br' | grep -q .
           find dist -name '*.gz' | grep -q .
 
       - name: Configure GitHub Pages
         if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
-        uses: actions/configure-pages@v5
+        uses: actions/configure-pages@v6
 
       - name: Upload Pages artifact
         if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v5
         with:
           path: dist
 
@@ -91,4 +107,4 @@ jobs:
     steps:
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5

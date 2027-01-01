@@ -13,6 +13,14 @@ export default defineConfig({
       name: 'chromium',
       use: { ...devices['Desktop Chrome'] },
     },
+    {
+      name: 'mobile-safari',
+      testMatch: /webkit-mobile\.spec\.ts/,
+      use: {
+        ...devices['iPhone 14'],
+        viewport: { width: 390, height: 844 },
+      },
+    },
   ],
   webServer: {
     command: 'node ./node_modules/vite/bin/vite.js preview --host 127.0.0.1 --port 4179 --strictPort --bypass-lock',

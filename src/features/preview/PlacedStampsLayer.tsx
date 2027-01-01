@@ -63,27 +63,26 @@ export function PlacedStampsLayer({
   function handleStampKeyDown(e: KeyboardEvent<HTMLDivElement>, inst: StampInstance): void {
     if (readOnly || !onUpdateStamps) return;
     const step = e.shiftKey ? 0.05 : 0.015;
-    if (e.key === 'ArrowUp') {
+    const dirs: Record<string, [number, number]> = {
+      ArrowUp: [0, -step],
+      ArrowDown: [0, step],
+      ArrowLeft: [-step, 0],
+      ArrowRight: [step, 0],
+    };
+    const move = dirs[e.key];
+    if (move) {
       e.preventDefault();
       onSelectStamp?.(inst.id);
-      onUpdateStamps((prev) => moveStampById(prev, inst.id, inst.x, clampCoord(inst.y - step)));
-    } else if (e.key === 'ArrowDown') {
-      e.preventDefault();
-      onSelectStamp?.(inst.id);
-      onUpdateStamps((prev) => moveStampById(prev, inst.id, inst.x, clampCoord(inst.y + step)));
-    } else if (e.key === 'ArrowLeft') {
-      e.preventDefault();
-      onSelectStamp?.(inst.id);
-      onUpdateStamps((prev) => moveStampById(prev, inst.id, clampCoord(inst.x - step), inst.y));
-    } else if (e.key === 'ArrowRight') {
-      e.preventDefault();
-      onSelectStamp?.(inst.id);
-      onUpdateStamps((prev) => moveStampById(prev, inst.id, clampCoord(inst.x + step), inst.y));
-    } else if (e.key === 'Delete' || e.key === 'Backspace') {
+      onUpdateStamps((prev) => moveStampById(prev, inst.id, clampCoord(inst.x + move[0]), clampCoord(inst.y + move[1])));
+      return;
+    }
+    if (e.key === 'Delete' || e.key === 'Backspace') {
       e.preventDefault();
       onUpdateStamps((prev) => removeStampById(prev, inst.id));
       onSelectStamp?.(null);
-    } else if (e.key === 'Enter' || e.key === ' ') {
+      return;
+    }
+    if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
       onSelectStamp?.(inst.id);
     }

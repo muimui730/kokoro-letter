@@ -56,21 +56,37 @@ export interface DeltaDiff {
   rl?: Array<[string, string]>;
 }
 
+const STYLE_STR_KEYS: readonly [keyof PaperStyle, keyof CompactStyleDiff][] = [
+  ['shape', 's'],
+  ['bgColor', 'bg'],
+  ['aspectRatio', 'ar'],
+  ['fontFamily', 'ff'],
+  ['textColor', 'tc'],
+  ['textAlign', 'ta'],
+  ['writingMode', 'wm'],
+  ['frameDecor', 'fd'],
+  ['envelopeColor', 'ec'],
+  ['envelopeRitual', 'er'],
+  ['lineSpacing', 'ls'],
+];
+
+const TEXT_DIFF_KEYS: readonly [keyof Pick<LetterState, 'toName' | 'title' | 'fromName' | 'psText' | 'stamp'>, keyof DeltaDiff][] = [
+  ['toName', 'to'],
+  ['title', 't'],
+  ['fromName', 'fr'],
+  ['psText', 'ps'],
+  ['stamp', 'st'],
+];
+
 function buildStyleDiff(safe: PaperStyle, base: PaperStyle): CompactStyleDiff | undefined {
   const sy: CompactStyleDiff = {};
-  if (safe.shape !== base.shape) sy.s = safe.shape;
-  if (safe.bgColor !== base.bgColor) sy.bg = safe.bgColor;
-  if (safe.aspectRatio !== base.aspectRatio) sy.ar = safe.aspectRatio;
-  if (safe.fontFamily !== base.fontFamily) sy.ff = safe.fontFamily;
-  if (safe.textColor !== base.textColor) sy.tc = safe.textColor;
+  for (const [prop, short] of STYLE_STR_KEYS) {
+    if (safe[prop] !== base[prop]) {
+      (sy as Record<string, string>)[short] = String(safe[prop]);
+    }
+  }
   if (safe.fontSize !== base.fontSize) sy.fs = safe.fontSize;
-  if (safe.textAlign !== base.textAlign) sy.ta = safe.textAlign;
-  if (safe.writingMode !== base.writingMode) sy.wm = safe.writingMode;
-  if (safe.frameDecor !== base.frameDecor) sy.fd = safe.frameDecor;
-  if (safe.envelopeColor !== base.envelopeColor) sy.ec = safe.envelopeColor;
-  if (safe.envelopeRitual !== base.envelopeRitual) sy.er = safe.envelopeRitual;
   if ((safe.sealMark ?? '') !== (base.sealMark ?? '')) sy.sm = safe.sealMark ?? '';
-  if (safe.lineSpacing !== base.lineSpacing) sy.ls = safe.lineSpacing;
   return Object.keys(sy).length > 0 ? sy : undefined;
 }
 
@@ -92,18 +108,15 @@ export function buildTemplateDelta(safe: LetterState, baseTemplate: LetterTempla
 
   if (safe.recipient !== base.recipient) diff.r = safe.recipient;
   if (safe.mood !== base.mood) diff.m = safe.mood;
-  if (safe.toName !== base.toName) diff.to = safe.toName;
-  if (safe.title !== base.title) diff.t = safe.title;
-  if (safe.body !== base.body) {
-    if (base.body && safe.body.startsWith(`${base.body}\n`)) {
-      diff.ba = safe.body.slice(base.body.length + 1);
-    } else {
-      diff.b = safe.body;
+  for (const [prop, short] of TEXT_DIFF_KEYS) {
+    if (safe[prop] !== base[prop]) {
+      (diff as Record<string, string>)[short] = safe[prop];
     }
   }
-  if (safe.fromName !== base.fromName) diff.fr = safe.fromName;
-  if (safe.psText !== base.psText) diff.ps = safe.psText;
-  if (safe.stamp !== base.stamp) diff.st = safe.stamp;
+  if (safe.body !== base.body) {
+    const appendMode = Boolean(base.body && safe.body.startsWith(`${base.body}\n`));
+    diff[appendMode ? 'ba' : 'b'] = appendMode ? safe.body.slice(base.body.length + 1) : safe.body;
+  }
 
   const sy = buildStyleDiff(safe.style, base.style);
   if (sy) diff.sy = sy;
@@ -115,42 +128,48 @@ export function buildTemplateDelta(safe: LetterState, baseTemplate: LetterTempla
   return Object.keys(diff).length > 0 ? diff : null;
 }
 
+const STYLE_ENUM_VALIDATORS: Record<string, (v: string) => boolean> = {
+  s: isPaperShape,
+  ff: isFontFamilyId,
+  fd: isFrameDecor,
+  ec: isEnvelopeColor,
+  er: isEnvelopeRitual,
+};
+
+function applyValidatedEnums(next: PaperStyle, raw: Record<string, unknown>): boolean {
+  const propMap: Record<string, 'shape' | 'fontFamily' | 'frameDecor' | 'envelopeColor' | 'envelopeRitual'> = {
+    s: 'shape',
+    ff: 'fontFamily',
+    fd: 'frameDecor',
+    ec: 'envelopeColor',
+    er: 'envelopeRitual',
+  };
+  for (const [key, validator] of Object.entries(STYLE_ENUM_VALIDATORS)) {
+    const val = raw[key];
+    if (val === undefined) continue;
+    if (typeof val !== 'string' || !validator(val)) return false;
+    (next as unknown as Record<string, unknown>)[propMap[key]] = val;
+  }
+  return true;
+}
+
+function applyStyleScalars(next: PaperStyle, raw: Record<string, unknown>): void {
+  if (typeof raw.bg === 'string') next.bgColor = raw.bg;
+  if (typeof raw.tc === 'string') next.textColor = raw.tc;
+  if (typeof raw.fs === 'number') next.fontSize = raw.fs;
+  if (typeof raw.sm === 'string') next.sealMark = raw.sm || undefined;
+}
+
 function applyStyleDiff(base: PaperStyle, sy: unknown): PaperStyle | null {
   if (!sy || typeof sy !== 'object') return base;
   const raw = sy as Record<string, unknown>;
   const next: PaperStyle = { ...base };
-
-  if (raw.s !== undefined) {
-    if (typeof raw.s !== 'string' || !isPaperShape(raw.s)) return null;
-    next.shape = raw.s;
-  }
-  if (raw.bg !== undefined && typeof raw.bg === 'string') next.bgColor = raw.bg;
-  if (raw.ar !== undefined) {
-    next.aspectRatio = raw.ar === '1:1' ? '1:1' : raw.ar === '9:16' ? '9:16' : '3:4';
-  }
-  if (raw.ff !== undefined) {
-    if (typeof raw.ff !== 'string' || !isFontFamilyId(raw.ff)) return null;
-    next.fontFamily = raw.ff;
-  }
-  if (raw.tc !== undefined && typeof raw.tc === 'string') next.textColor = raw.tc;
-  if (raw.fs !== undefined && typeof raw.fs === 'number') next.fontSize = raw.fs;
-  if (raw.ta !== undefined) next.textAlign = raw.ta === 'center' ? 'center' : 'left';
-  if (raw.wm !== undefined) next.writingMode = raw.wm === 'vertical' ? 'vertical' : 'horizontal';
-  if (raw.fd !== undefined) {
-    if (typeof raw.fd !== 'string' || !isFrameDecor(raw.fd)) return null;
-    next.frameDecor = raw.fd;
-  }
-  if (raw.ec !== undefined) {
-    if (typeof raw.ec !== 'string' || !isEnvelopeColor(raw.ec)) return null;
-    next.envelopeColor = raw.ec;
-  }
-  if (raw.er !== undefined) {
-    if (typeof raw.er !== 'string' || !isEnvelopeRitual(raw.er)) return null;
-    next.envelopeRitual = raw.er;
-  }
-  if (typeof raw.sm === 'string') next.sealMark = raw.sm || undefined;
-  if (raw.ls !== undefined) next.lineSpacing = raw.ls === 'relaxed' ? 'relaxed' : 'normal';
-
+  if (!applyValidatedEnums(next, raw)) return null;
+  applyStyleScalars(next, raw);
+  if (raw.ar === '1:1' || raw.ar === '9:16' || raw.ar === '3:4') next.aspectRatio = raw.ar;
+  if (raw.ta === 'center' || raw.ta === 'left') next.textAlign = raw.ta;
+  if (raw.wm === 'vertical' || raw.wm === 'horizontal') next.writingMode = raw.wm;
+  if (raw.ls === 'relaxed' || raw.ls === 'normal') next.lineSpacing = raw.ls;
   return next;
 }
 
@@ -182,6 +201,17 @@ function decodeStampTuples(raw: unknown): StampInstance[] | null {
   return list;
 }
 
+function decodeRelays(raw: unknown): RelayEntry[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const relays: RelayEntry[] = [];
+  for (const entry of raw) {
+    if (Array.isArray(entry) && typeof entry[0] === 'string' && typeof entry[1] === 'string') {
+      relays.push({ fromName: entry[0], message: entry[1] });
+    }
+  }
+  return relays.length > 0 ? relays : undefined;
+}
+
 export function applyTemplateDelta(
   baseTemplate: LetterTemplate,
   diff: Record<string, unknown>
@@ -198,13 +228,12 @@ export function applyTemplateDelta(
     if (typeof diff.m !== 'string' || !isMoodId(diff.m)) return null;
     next.mood = diff.m;
   }
-  if (typeof diff.to === 'string') next.toName = diff.to;
-  if (typeof diff.t === 'string') next.title = diff.t;
+  for (const [prop, short] of TEXT_DIFF_KEYS) {
+    const v = diff[short];
+    if (typeof v === 'string') (next as unknown as Record<string, unknown>)[prop] = v;
+  }
   if (typeof diff.ba === 'string') next.body = next.body ? `${next.body}\n${diff.ba}` : diff.ba;
   else if (typeof diff.b === 'string') next.body = diff.b;
-  if (typeof diff.fr === 'string') next.fromName = diff.fr;
-  if (typeof diff.ps === 'string') next.psText = diff.ps;
-  if (typeof diff.st === 'string') next.stamp = diff.st;
 
   const styled = applyStyleDiff(next.style, diff.sy);
   if (!styled) return null;
@@ -213,16 +242,7 @@ export function applyTemplateDelta(
   const stamps = decodeStampTuples(diff.sp);
   if (!stamps) return null;
   next.stamps = stamps;
-
-  if (Array.isArray(diff.rl)) {
-    const relays: RelayEntry[] = [];
-    for (const entry of diff.rl) {
-      if (Array.isArray(entry) && typeof entry[0] === 'string' && typeof entry[1] === 'string') {
-        relays.push({ fromName: entry[0], message: entry[1] });
-      }
-    }
-    if (relays.length > 0) next.relayEntries = relays;
-  }
+  next.relayEntries = decodeRelays(diff.rl);
 
   return clampLetterState(next);
 }

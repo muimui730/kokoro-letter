@@ -1,7 +1,7 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { withBase } from './core/basePath';
 import { FALLBACK_ROUTE, FALLBACK_TEMPLATE } from './core/defaultRoute';
-import { appendPhraseToBody, type LetterState, type LetterTemplate } from './core/letter';
+import { appendPhraseToBody, type LetterTemplate } from './core/letter';
 import type { SeoRouteMeta } from './core/seoRoutes';
 import { QuickControls } from './features/instant-editor/QuickControls';
 import { useLetterStudio } from './features/instant-editor/useLetterStudio';
@@ -30,20 +30,23 @@ export function App({
   const [hydrated, setHydrated] = useState(false);
   useEffect(() => { setHydrated(true); }, []);
   const studio = useLetterStudio(initialTemplate);
+  const sharePh = <div className="share-bar share-bar--placeholder" aria-hidden="true" />;
+  const editorPh = <section className="editor-panel editor-panel--placeholder" aria-hidden="true" />;
 
-  const onHydrateShared = useCallback(
-    (shared: LetterState) => { setCustomizeOpen(false); studio.handleHydrateShared(shared); },
-    [studio.handleHydrateShared]
-  );
-  const onCorruptedUrl = useCallback(() => {
-    setCustomizeOpen(false);
-    studio.handleCorruptedUrl();
-  }, [studio.handleCorruptedUrl]);
+  useEffect(() => {
+    if (studio.viewMode !== 'write') setCustomizeOpen(false);
+  }, [studio.viewMode]);
 
-  useRouteSeo(initialRoute.title, onHydrateShared, onCorruptedUrl);
+  useRouteSeo(initialRoute.title, studio.handleHydrateShared, studio.handleCorruptedUrl);
+  const toggleSound = () => studio.updateSettings({ soundEnabled: !studio.settings.soundEnabled });
+  const insertPhrase = (phrase: string, pos: 'start' | 'end' = 'end') =>
+    studio.patchState({ body: appendPhraseToBody(studio.state.body, phrase, pos) });
 
   return (
     <div className="page-shell">
+      <a href="#main-content" className="skip-link visually-hidden" data-testid="skip-link">
+        本文へスキップ
+      </a>
       <header className="hero">
         <div className="hero__top">
           <div className="hero__brand">
@@ -60,7 +63,7 @@ export function App({
             <button
               type="button" className="icon-btn" aria-label="効果音ミュート切替"
               aria-pressed={!studio.settings.soundEnabled}
-              onClick={() => studio.updateSettings({ soundEnabled: !studio.settings.soundEnabled })}
+              onClick={toggleSound}
             >
               {studio.settings.soundEnabled ? '🔊' : '🔇'}
             </button>
@@ -74,9 +77,11 @@ export function App({
         <p className="hero__trust" aria-label="安心ポイント">登録不要 · 有効期限なし · 広告ゼロ · 外部AI送信なし</p>
       </header>
 
-      <main className="workspace">
+      <main id="main-content" tabIndex={-1} className="workspace">
         {studio.viewMode === 'corrupted' && (
-          <Suspense fallback={null}><CorruptedUrlView onStartNew={studio.resetToWrite} /></Suspense>
+          <Suspense fallback={null}>
+            <CorruptedUrlView reason={studio.corruptedReason} onStartNew={studio.resetToWrite} />
+          </Suspense>
         )}
 
         {studio.viewMode === 'envelope' && (
@@ -87,7 +92,7 @@ export function App({
               ritual={studio.state.style.envelopeRitual}
               sealMark={studio.state.style.sealMark}
               muted={!studio.settings.soundEnabled}
-              onToggleMute={() => studio.updateSettings({ soundEnabled: !studio.settings.soundEnabled })}
+              onToggleMute={toggleSound}
               onOpened={studio.finishEnvelopeOpen}
             />
           </Suspense>
@@ -108,7 +113,7 @@ export function App({
                 hydrated={hydrated}
                 onSelectRecipient={studio.selectRecipient}
                 onSelectMood={studio.selectMood}
-                onAppendClosing={(phrase) => studio.patchState({ body: appendPhraseToBody(studio.state.body, phrase, 'end') })}
+                onAppendClosing={insertPhrase}
                 onPickRandom={studio.pickRandomTemplate}
                 onOpenCustomize={() => setCustomizeOpen(true)}
               />
@@ -126,7 +131,7 @@ export function App({
                   onPreviewEnvelope={studio.previewEnvelope}
                 />
                 {hydrated ? (
-                  <Suspense fallback={<div className="share-bar share-bar--placeholder" aria-busy="true" />}>
+                  <Suspense fallback={sharePh}>
                     <ShareBar
                       state={studio.state}
                       routePath={withBase('/')}
@@ -139,26 +144,26 @@ export function App({
                     />
                   </Suspense>
                 ) : (
-                  <div className="share-bar share-bar--placeholder" aria-hidden="true" />
+                  sharePh
                 )}
               </div>
 
               {studio.viewMode === 'write' && (
                 <div className="workspace__secondary">
                   {hydrated ? (
-                    <Suspense fallback={<section className="editor-panel editor-panel--placeholder" aria-busy="true" />}>
+                    <Suspense fallback={editorPh}>
                       <EditorPanel
                         state={studio.state}
                         proofreadEnabled={studio.settings.proofreadEnabled}
                         checkToneConsistency={studio.settings.checkToneConsistency}
                         onPatch={studio.patchState}
                         onUpdateStyle={studio.updateStyle}
-                        onInsertPhrase={(phrase, pos) => studio.patchState({ body: appendPhraseToBody(studio.state.body, phrase, pos) })}
+                        onInsertPhrase={insertPhrase}
                         onResetDraft={studio.resetToWrite}
                       />
                     </Suspense>
                   ) : (
-                    <section className="editor-panel editor-panel--placeholder" aria-hidden="true" />
+                    editorPh
                   )}
                 </div>
               )}
@@ -185,6 +190,8 @@ export function App({
         <Suspense fallback={null}>
           <SettingsModal
             settings={studio.settings}
+            currentState={studio.state}
+            onImportDraft={studio.importDraft}
             onUpdate={studio.updateSettings}
             onClearDraft={studio.resetToWrite}
             onClose={() => setSettingsOpen(false)}

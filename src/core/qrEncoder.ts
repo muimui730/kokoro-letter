@@ -107,13 +107,40 @@ function buildCodewords(bytes: Uint8Array, version: number, ecc: EccLevel): Uint
   return out;
 }
 
-function drawFunctionPatterns(size: number, ver: number, mod: Uint8Array, fn: Uint8Array): void {
-  const set = (x: number, y: number, dark: boolean) => {
-    if (x >= 0 && y >= 0 && x < size && y < size) {
-      mod[y * size + x] = dark ? 1 : 0;
-      fn[y * size + x] = 1;
+function drawAlignPattern(
+  set: (x: number, y: number, dark: boolean) => void,
+  cx: number,
+  cy: number
+): void {
+  for (let dy = -2; dy <= 2; dy += 1) {
+    for (let dx = -2; dx <= 2; dx += 1) {
+      set(cx + dx, cy + dy, Math.max(Math.abs(dx), Math.abs(dy)) !== 1);
     }
-  };
+  }
+}
+
+function drawVersionBits(
+  set: (x: number, y: number, dark: boolean) => void,
+  size: number,
+  ver: number
+): void {
+  if (ver < 7) return;
+  let rem = ver;
+  for (let i = 0; i < 12; i += 1) rem = (rem << 1) ^ ((rem >>> 11) * 0x1f25);
+  const bits = (ver << 12) | rem;
+  for (let i = 0; i < 18; i += 1) {
+    const bit = ((bits >>> i) & 1) === 1;
+    const a = size - 11 + (i % 3);
+    const b = Math.floor(i / 3);
+    set(a, b, bit);
+    set(b, a, bit);
+  }
+}
+
+function drawFindersAndTiming(
+  set: (x: number, y: number, dark: boolean) => void,
+  size: number
+): void {
   for (const [cx, cy] of [[3, 3], [size - 4, 3], [3, size - 4]]) {
     for (let dy = -4; dy <= 4; dy += 1) {
       for (let dx = -4; dx <= 4; dx += 1) {
@@ -126,33 +153,27 @@ function drawFunctionPatterns(size: number, ver: number, mod: Uint8Array, fn: Ui
     set(i, 6, (i & 1) === 0);
     set(6, i, (i & 1) === 0);
   }
+}
+
+function drawFunctionPatterns(size: number, ver: number, mod: Uint8Array, fn: Uint8Array): void {
+  const set = (x: number, y: number, dark: boolean) => {
+    if (x >= 0 && y >= 0 && x < size && y < size) {
+      mod[y * size + x] = dark ? 1 : 0;
+      fn[y * size + x] = 1;
+    }
+  };
+  drawFindersAndTiming(set, size);
   const coords = ALIGN_POS[ver];
   for (let i = 0; i < coords.length; i += 1) {
     for (let j = 0; j < coords.length; j += 1) {
-      if ((i === 0 && j === 0) || (i === 0 && j === coords.length - 1) || (i === coords.length - 1 && j === 0)) continue;
-      for (let dy = -2; dy <= 2; dy += 1) {
-        for (let dx = -2; dx <= 2; dx += 1) {
-          set(coords[i] + dx, coords[j] + dy, Math.max(Math.abs(dx), Math.abs(dy)) !== 1);
-        }
-      }
+      const corner = (i === 0 && j === 0) || (i === 0 && j === coords.length - 1) || (i === coords.length - 1 && j === 0);
+      if (!corner) drawAlignPattern(set, coords[i], coords[j]);
     }
   }
   for (let i = 0; i <= 8; i += 1) if (i !== 6) { set(8, i, false); set(i, 8, false); }
   for (let i = 0; i < 8; i += 1) { set(size - 1 - i, 8, false); set(8, size - 1 - i, false); }
   set(8, size - 8, true);
-
-  if (ver >= 7) {
-    let rem = ver;
-    for (let i = 0; i < 12; i += 1) rem = (rem << 1) ^ ((rem >>> 11) * 0x1f25);
-    const bits = (ver << 12) | rem;
-    for (let i = 0; i < 18; i += 1) {
-      const bit = ((bits >>> i) & 1) === 1;
-      const a = size - 11 + (i % 3);
-      const b = Math.floor(i / 3);
-      set(a, b, bit);
-      set(b, a, bit);
-    }
-  }
+  drawVersionBits(set, size, ver);
 }
 
 function writeFormatBits(size: number, mod: Uint8Array, ecc: EccLevel, mask: number): void {

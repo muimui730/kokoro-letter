@@ -24,6 +24,7 @@ export function QuickControls({
   onPickRandom,
   onOpenCustomize,
 }: QuickControlsProps) {
+  const chipsPh = <div className="closing-strip__chips" aria-hidden="true" />;
   return (
     <div className="quick-controls">
       <div className="control-row">
@@ -67,11 +68,11 @@ export function QuickControls({
 
       <div className="closing-strip">
         {hydrated ? (
-          <Suspense fallback={<div className="closing-strip__chips" aria-hidden="true" />}>
+          <Suspense fallback={chipsPh}>
             <ClosingChips recipient={recipient} onAppendClosing={onAppendClosing} />
           </Suspense>
         ) : (
-          <div className="closing-strip__chips" aria-hidden="true" />
+          chipsPh
         )}
 
         <div className="closing-strip__actions">
